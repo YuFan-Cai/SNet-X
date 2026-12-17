@@ -80,7 +80,7 @@ class ClassicalTest(unittest.TestCase):
 
     def test_standalone_scripts_dispatch_to_corrected_methods(self):
         entries = {'Frost/Frost.py': 'Frost-stable', 'Gamma-MAP/GMAP.py': 'Gamma-MAP-fixed',
-                   'Kuan/Kuan.py': 'Kuan-stable', 'Lee/Lee.py': 'Lee-fixedCV',
+                   'Kuan/Kuan.py': 'Kuan-stable', 'Lee/Lee.py': 'Lee',
                    'NLM/NLM.py': 'NLM-centered'}
         self.assertEqual(set(entries.values()), set(cb.CORRECTED))
         for file, method in entries.items():
@@ -89,9 +89,9 @@ class ClassicalTest(unittest.TestCase):
                 runpy.run_path(str(cb.HERE / file), run_name='__main__')
                 main.assert_called_once_with(only=method)
 
-    def test_corrected_cli_and_paper_lee_are_distinct(self):
+    def test_lee_matches_across_entry_points(self):
         self.assertEqual(len(cb.methods('A')), 7)
-        self.assertNotIn('Lee-fixedCV', cb.methods('A'))
+        self.assertNotIn('Lee', cb.methods('A'))
         image = np.linspace(1., 2., 12 * 15).reshape(12, 15)
         image[4, 6] = 30
         with tempfile.TemporaryDirectory() as tmp, patch.object(cb, 'read', return_value=image), \
@@ -104,18 +104,16 @@ class ClassicalTest(unittest.TestCase):
             self.assertEqual({p.stem for p in Path(tmp).glob('*.npy')},
                              {name + '_A' for name in cb.CORRECTED})
             lee = original('Lee/Lee.py')
-            fixed = np.load(Path(tmp)/'Lee-fixedCV_A.npy')
-            np.testing.assert_allclose(fixed, lee.lee_fixed_cv(image, 5, .5227))
+            fixed = np.load(Path(tmp)/'Lee_A.npy')
             np.testing.assert_array_equal(fixed, lee.Lee(image, 5))
             from paper_baselines import run_python
-            legacy, cfg = run_python('Lee-legacy', 'A', image, 0, 1, .5227)
-            self.assertTrue(cfg['historical'])
-            np.testing.assert_allclose(legacy, cb.uniform_filter(image, 5), atol=1e-12)
-            self.assertFalse(np.allclose(fixed, legacy))
-            default, cfg = run_python('Lee', 'A', image, 0, 1, .5227)
-            self.assertFalse(cfg['historical'])
-            np.testing.assert_array_equal(fixed, default)
-            meta = json.loads((Path(tmp)/'Lee-fixedCV_A.json').read_text(encoding='utf-8'))
+            for case, window in [('A', 5), ('B', 9), ('CP', 9), ('ERS', 9)]:
+                with self.subTest(case=case):
+                    result, cfg = run_python('Lee', case, image, 0, 1, .5227)
+                    self.assertEqual(cfg['window'], window)
+                    self.assertEqual(cfg['noise_cv'], .5227)
+                    np.testing.assert_array_equal(result, lee.Lee(image, window))
+            meta = json.loads((Path(tmp)/'Lee_A.json').read_text(encoding='utf-8'))
             self.assertEqual(meta['parameters']['noise_cv'], .5227)
 
     def test_lee_gain_and_units(self):

@@ -1,9 +1,9 @@
 """CPU-only corrected filters and sensitivity checks.
 
 Run all five fixes with --corrected --output runs/classical. The default
-seven comparisons stay unchanged. For the original IGARSS Lee result use
-paper_baselines.py --methods Lee-legacy. Requires NumPy, SciPy and rasterio or
-tifffile. Only Virtual-SAR A/B have corresponding reference images.
+seven comparisons stay unchanged. Use --methods Lee to run Lee alone.
+Requires NumPy, SciPy and rasterio or tifffile. Only Virtual-SAR A/B have
+corresponding reference images.
 """
 import argparse
 from hashlib import sha256
@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / 'Data' / 'Test' / 'Virtual-SAR'
 REAL = {'CP': 'CP-SAR/Test-RR.tiff', 'ERS': 'ERS-1/Test-VV.tiff',
         'Sentinel': 'Sentinel-1A/Test-VH.tiff'}
-CORRECTED = ('Frost-stable', 'Kuan-stable', 'Gamma-MAP-fixed', 'NLM-centered', 'Lee-fixedCV')
+CORRECTED = ('Frost-stable', 'Kuan-stable', 'Gamma-MAP-fixed', 'NLM-centered', 'Lee')
 
 
 def _image(values):
@@ -197,8 +197,8 @@ def methods(variant, include_lee=False):
         'NLM-centered': (nlm_centered, dict(search=10, patch=3, bandwidth=.4, stripe=96)),
     }
     if include_lee:
-        options['Lee-fixedCV'] = (_load('lee_filter', 'Lee/Lee.py').Lee,
-                                  dict(size=size, noise_cv=.5227))
+        options['Lee'] = (_load('lee_filter', 'Lee/Lee.py').Lee,
+                          dict(size=size, noise_cv=.5227))
     return options
 
 
@@ -223,10 +223,10 @@ def main(only=None):
         parser.set_defaults(methods=[only])
     else:
         select = parser.add_mutually_exclusive_group()
-        select.add_argument('--methods', nargs='+', choices=[*methods('A'), 'Lee-fixedCV'],
+        select.add_argument('--methods', nargs='+', choices=[*methods('A'), 'Lee'],
                             default=list(methods('A')))
         select.add_argument('--corrected', dest='methods', action='store_const', const=CORRECTED,
-                            help='Run the five corrected methods, including Lee-fixedCV')
+                            help='Run the five corrected methods, including Lee')
     args = parser.parse_args()
     if len(set(args.variants)) != len(args.variants) or len(set(args.methods)) != len(args.methods):
         parser.error('Duplicate variants or methods')
@@ -245,7 +245,7 @@ def main(only=None):
         image = _image(read(test))
         reference = read(ref) if ref else None
         options = methods('A' if variant in ('A', 'Sentinel') else 'B',
-                          include_lee='Lee-fixedCV' in args.methods)
+                          include_lee='Lee' in args.methods)
         for name in args.methods:
             target = args.output / f'{name}_{variant}.npy'
             func, config = options[name]

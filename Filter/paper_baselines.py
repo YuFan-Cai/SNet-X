@@ -3,8 +3,7 @@
 Run as a script. Requires numpy, scipy, tifffile (or rasterio), torch,
 pytorch-wavelets for POAC, and MATLAB with the bundled Windows BM3D MEX
 files for MuLoG-BM3D. Select a subset with --methods or --cases.
-Lee is corrected by default. For historical comparisons use
---methods Lee-legacy POAC deSpeckNet MuLoG-BM3D.
+Lee uses a separate noise coefficient of variation (default 0.5227).
 """
 import argparse
 import hashlib
@@ -45,27 +44,13 @@ def read_image(path):
 
 def run_python(method, case, image, tile_size, threads, noise_cv):
     variant = 'A' if case == 'A' else 'B'
-    if method in ('Lee', 'Lee-legacy', 'Lee-fixedCV'):
+    if method == 'Lee':
         import scipy
-        from scipy.ndimage import uniform_filter
         from Lee.Lee import Lee
         window = 5 if variant == 'A' else 9
-        if method != 'Lee-legacy':
-            out = Lee(image, window, noise_cv).clip(min=0)
-            return out, dict(window=window, scipy=scipy.__version__, noise_cv=noise_cv,
-                             min_signal_variance=0, historical=False)
-        # Reproduce 38c4879 only when requested. Its within-window CV
-        # cancels the signal term. Preserve its rounding on the published data.
-        image = image.astype(np.float64, copy=False)
-        mean = uniform_filter(image, window)
-        variance = np.maximum(uniform_filter(image**2, window) - mean**2, 0.)
-        safe = np.where(mean == 0, 1.e-7, mean)
-        sigma = np.sqrt(variance) / safe
-        signal = (variance + safe**2) / (sigma**2 + 1.) - mean**2
-        total = mean**2 * sigma**2 + signal
-        out = (mean + signal / np.where(total == 0, 1.e-7, total) * (image-safe)).clip(min=0)
-        return out, dict(window=window, scipy=scipy.__version__, historical=True,
-                         max_abs_vs_box=float(np.max(np.abs(out-mean))))
+        out = Lee(image, window, noise_cv).clip(min=0)
+        return out, dict(window=window, scipy=scipy.__version__, noise_cv=noise_cv,
+                         min_signal_variance=0)
 
     import torch
     torch.set_num_threads(threads)
@@ -143,8 +128,7 @@ def run_matlab(output, cases, executable):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--methods', nargs='+', choices=(*METHODS, 'Lee-legacy', 'Lee-fixedCV'),
-                        default=METHODS)
+    parser.add_argument('--methods', nargs='+', choices=METHODS, default=METHODS)
     parser.add_argument('--cases', nargs='+', choices=CASES, default=list(CASES))
     parser.add_argument('--matlab', default='matlab')
     parser.add_argument('--tile-size', type=int, default=256, help='deSpeckNet only, 0 for whole image')

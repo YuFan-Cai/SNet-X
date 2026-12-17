@@ -18,7 +18,6 @@ HERE = Path(__file__).resolve().parent
 SCENES = {"CP": ("CP-SAR", "RR"), "ERS": ("ERS-1", "VV")}
 PAPER = {  # [M_CP, M_ERS, TN_CP, TN_ERS] in Table 3. Raw M is infinite.
     "Raw": [None, None, 0.0003, 0.0078],
-    "Lee-legacy": [26.46, 98.91, 0.0225, 0.0007],
     "POAC": [71.73, 258.18, 0., 0.],
     "MuLoG-BM3D": [50.07, 86.38, 0.0132, 0.0100],
     "deSpeckNet": [69.41, 80.07, 0.5058, 0.9499],
@@ -141,6 +140,7 @@ def classify(model, image):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--predictions", type=Path, action="append", default=[])
+    parser.add_argument("--methods", nargs="+", help="Only score these methods from prediction folders")
     parser.add_argument("--inference", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--export-mat", type=Path, help="Write I/F pairs for independent MATLAB verification")
@@ -170,6 +170,8 @@ def main():
                 parser.error(f"Missing input folder: {folder}")
             for path in sorted(folder.glob(f"*_{tag}.npy")):
                 name = path.stem.rsplit("_", 1)[0]
+                if args.methods and name not in args.methods:
+                    continue
                 if name in files:
                     parser.error(f"Duplicate {tag} method {name}")
                 files[name] = path
