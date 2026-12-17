@@ -7,6 +7,112 @@ The paper has been published in IEEE IGARSS-2023:
 https://ieeexplore.ieee.org/search/searchresult.jsp?newsearch=true&queryText=POLSAR%20DESPECKLING%20NEURAL%20NETWORK%20BASED%20ON%20LOCAL%20TEXTURE%20FILTERS
 For more details, please refer to the paper.
 
+[Read the paper on IEEE Xplore](https://doi.org/10.1109/IGARSS52108.2023.10282109) · [Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98)
+
+## Quick start
+
+Run the commands from the repository root in a Python 3.10+ virtual environment. For an NVIDIA GPU, install a CUDA build of PyTorch compatible with your hardware before installing the [core dependencies](requirements.txt). The scripts select CUDA when available and otherwise use the CPU. To force CPU inference, add `--device cpu`.
+
+```bash
+python -m pip install -r requirements.txt
+python Filter/SNet-X/test.py --example cp-sar --output outputs/cp-sar.tif
+```
+
+Open `outputs/cp-sar.tif` to view the filtered image. The bundled examples automatically select their weights. You can use the original checkpoints directly with the optimized Conv-X implementation.
+
+| Example names for `--example` | Weight file in `Filter/SNet-X/Weight/` | Dataset variant |
+| --- | --- | --- |
+| `virtual-a`, `sentinel-1a` | `model_A.pth` | A |
+| `virtual-b`, `cp-sar`, `ers-1` | `model_B.pth` | B |
+
+## Filter your own image
+
+Use a single real-valued band in linear amplitude units comparable to the examples. Convert dB or complex data to linear amplitude before inference. Process each polarization separately. Choose a dataset variant or supply a compatible checkpoint with `--checkpoint`.
+
+```bash
+python Filter/SNet-X/test.py --input scene.tif --variant B --tile-size 512 --output outputs/filtered.tif
+```
+
+The script writes a float32 GeoTIFF with the input coordinate system and transform. It preserves invalid pixels as nodata. Reduce the tile size to use less GPU memory, or set `--tile-size 0` for a whole-image pass. Use a new filename for each result unless you intend to pass `--overwrite`.
+
+## Evaluate the released weights
+
+[reproduce.py](reproduce.py) runs SNet-X on the bundled test scenes. It reads the existing checkpoints and saves predictions and scores locally. It does not train a network, upload files or run the comparison filters. Choose a new output directory for each run.
+
+```bash
+python reproduce.py --output outputs/snetx-eval
+```
+
+| File under `outputs/snetx-eval/` | Contents |
+| --- | --- |
+| `virtual_A.json`, `virtual_B.json` | Full-image ΔENL, PSNR and SSIM. Table 2 uses Virtual-SAR A. |
+| `real.json` | M and the fraction of pixels classified as clean by TeacherNet B on CP-SAR and ERS-1. |
+| `predictions/` | Filtered arrays in NumPy format. |
+| `run.json` | Software versions, device, tile size and checkpoint hashes. |
+
+Keep both parts of the [TeacherNet B archive](Judgement-Real/TeacherNet/Weight/) together. The evaluator reads them directly. Use `--skip-teacher` to omit classification. M uses random permutations. Python and MATLAB use different random number generators, so record the implementation, seed and number of permutations when comparing runs.
+
+<details>
+<summary>Run comparison filters and export MATLAB inputs</summary>
+
+The default Lee filter uses a separate noise coefficient of variation. Select `Lee-legacy` explicitly for the historical paper comparison. To compare both versions on Virtual-SAR A, run
+
+```bash
+python Filter/paper_baselines.py --methods Lee Lee-legacy --cases A --output outputs/lee
+python Judgement-Virtual.py --variant A Lee=outputs/lee/Lee_A.npy Lee-legacy=outputs/lee/Lee-legacy_A.npy
+```
+
+For all four paper baselines, POAC requires additional Python packages. MuLoG-BM3D requires MATLAB and compatible MEX binaries. The bundled binaries target 64-bit Windows. Set `--matlab` to the executable path if MATLAB is outside your PATH.
+
+```bash
+python -m pip install PyWavelets pytorch-wavelets "setuptools<81"
+python Filter/paper_baselines.py --methods Lee-legacy POAC deSpeckNet MuLoG-BM3D --output outputs/baselines
+python reproduce.py --baselines outputs/baselines --output outputs/comparison --export-mat
+```
+
+The `--baselines` folder must contain predictions from all four methods for A, B, CP and ERS. To evaluate the exported noisy and filtered pairs with the MATLAB M estimator, run the following from the repository root in MATLAB with the Image Processing and Statistics and Machine Learning toolboxes.
+
+```matlab
+addpath('Judgement-Real/M-index')
+T = run_M('outputs/comparison/mats', 42, 10)
+```
+
+</details>
+
+## Train SNet-X
+
+The repository includes one sample pair per variant. To check loading, optimization and checkpoint saving, run
+
+```bash
+python Filter/SNet-X/train.py --variant A --objective joint --epochs 1
+```
+
+For full training, download `virtual_sar_training_set.zip` from [IEEE DataPort](https://doi.org/10.21227/asth-ra98). Adjust the archive path below to its location. The preparation step pairs the source JPEGs by name and builds both dataset variants. Allow about 8.3 GB for the packed arrays.
+
+```bash
+python Filter/SNet-X/build_pairs.py --dataport virtual_sar_training_set.zip --output runs/packed
+python Filter/SNet-X/experiment.py --pairs runs/packed --variant A --objective joint --epochs 50 --batch-size 16 --seed 42 --device cuda --graph --amp --output runs/official/A-joint
+```
+
+The CUDA example uses mixed precision and CUDA graphs. The training script loads one packed variant onto the selected device. For CPU execution, use `--device cpu` and omit `--graph` and `--amp`.
+
+- `single` minimizes the main branch's mean squared error against the clean target.
+- `joint` implements Eq. (6) using two equally weighted mean squared errors. The second compares the main and auxiliary outputs, with gradients through both branches. Inference uses the main branch only.
+
+Each run saves `best.pth`, `last.pth`, configuration and epoch logs. The validation crop is the upper-left 256 × 256 area of the test image, so the full-image score overlaps the area used to select the best checkpoint. The final checkpoint provides a fixed-epoch comparison.
+
+To evaluate all four training runs together, repeat the full training command with the corresponding `--variant`, `--objective` and output folder for `A-single`, `B-joint` and `B-single`. Keep the same seed for paired comparisons. Once all four directories exist, run
+
+```bash
+python reproduce.py --runs runs/official --output outputs/retrained
+```
+
+## Implementation updates
+
+The optimized Conv-X layers combine the local filter coefficients into convolution kernels while retaining the released parameter layout. Tiled inference includes a 29-pixel context margin. The [equivalence tests](Filter/SNet-X/test_equivalence.py) check the forward pass, gradients and tile boundaries.
+
+## Test images and comparison methods
+
 This code base provides the following test images：
 
 |      SAR      | Frequency / GHz |     Mode    | Resolution / m (Slant range) |  Platform  | Height / km |
@@ -52,3 +158,22 @@ Semi-supervised learning:
 Noise2Noise (Lehtinen et al. 2018), SAR2SAR (Dalsasso et al. 2021), Speckle2Void (Molini et al. 2022).
 
 Please refer to the relevant literature for the details of the algorithm.
+
+## Citation
+
+If you use SNet-X in your research, please cite the [IGARSS 2023 paper](https://doi.org/10.1109/IGARSS52108.2023.10282109).
+
+```bibtex
+@inproceedings{cai2023snetx,
+  author    = {YuFan Cai and Josaphat Tetuko Sri Sumantyo},
+  title     = {{PolSAR} Despeckling Neural Network Based on Local Texture Filters},
+  booktitle = {IGARSS 2023 - 2023 IEEE International Geoscience and Remote Sensing Symposium},
+  year      = {2023},
+  pages     = {8018--8021},
+  doi       = {10.1109/IGARSS52108.2023.10282109}
+}
+```
+
+## License
+
+See the [MIT License](LICENSE). Check the accompanying notices for third-party implementations and the terms of each dataset.

@@ -1,0 +1,7 @@
+# Core dependencies for SNet-X inference, evaluation and training.
+# For CUDA, install the PyTorch build for your GPU before installing this file.
+torch>=2.3
+numpy
+Pillow
+rasterio
+scipy
