@@ -1,6 +1,6 @@
-from scipy.ndimage.filters import uniform_filter
-from osgeo import gdal
-import time
+"""Run Kuan-stable from the command line. Kuan() retains the historical formula.
+"""
+from scipy.ndimage import uniform_filter
 import numpy as np
 
 
@@ -23,6 +23,7 @@ Save_box = ['./Kuan-Virtual-SAR-A.tiff',
 
 
 def read(file, coordinate):
+    from osgeo import gdal
     dataset = gdal.Open(file)
     x_, y_ = coordinate
     width = dataset.RasterXSize
@@ -54,6 +55,7 @@ def Kuan(img):
 
 
 def save_slc(new_data, x, y, name):
+    from osgeo import gdal
     driver = gdal.GetDriverByName('GTiff')
     datatype = gdal.GDT_Float64
 
@@ -64,14 +66,9 @@ def save_slc(new_data, x, y, name):
 
 
 if __name__ == '__main__':
-    Num = 4
-    Ori_img = Test_box[Num]
-    pwr = read(Ori_img, (0, 0))
-    y_size, x_size = pwr.shape
+    import sys
+    from pathlib import Path
 
-    start = time.time()
-    clean = Kuan(pwr)
-    clean = np.clip(clean, a_min=0, a_max=np.inf)
-    end = time.time()
-    print(end - start)
-    save_slc(clean, x_size, y_size, Save_box[Num])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from classical_baselines import main
+    main(only='Kuan-stable')

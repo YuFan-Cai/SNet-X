@@ -290,14 +290,16 @@ Mask_Size = handles.edit6
 % Ratio image is obtaines here as I / F
 %   size(F) must be equal to size(ratio)
 
-Path='..\data';
-[FileName Path]=uigetfile({'*.mat'},'Load Input Data');
-
-text = FileName;
-cd data
-load(text);
-cd ..
-
+% Use the selected absolute path. Leave MATLAB's current folder intact.
+folder = fullfile(fileparts(mfilename('fullpath')), 'data');
+[FileName, Path] = uigetfile(fullfile(folder, '*.mat'), 'Load Input Data');
+if isequal(FileName,0), return; end
+pair = load(fullfile(Path,FileName),'I','F');
+if ~isfield(pair,'I') || ~isfield(pair,'F') || ~isequal(size(pair.I),size(pair.F))
+    errordlg('Expected I and F with identical dimensions.'); return;
+end
+I = double(pair.I);
+F = double(pair.F);
 
 % Check image sizes
 [m_I n_I] = size(I);

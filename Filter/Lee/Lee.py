@@ -1,6 +1,9 @@
-from scipy.ndimage.filters import uniform_filter
-from osgeo import gdal
-import time
+"""Multiplicative Lee filter for nonnegative single-band SAR amplitude.
+
+Use Lee(image, size=9, noise_cv=0.5227) or run this file with --help.
+The paper's historical comparison is isolated in paper_baselines.py.
+"""
+from scipy.ndimage import maximum_filter, uniform_filter
 import numpy as np
 
 
@@ -21,6 +24,7 @@ Save_box = ['./Lee-Virtual-SAR-A.tiff',
 
 
 def read(file, coordinate):
+    from osgeo import gdal
     dataset = gdal.Open(file)
     x_, y_ = coordinate
     width = dataset.RasterXSize
@@ -30,29 +34,42 @@ def read(file, coordinate):
     return data
 
 
-def Lee(img):
-    size = Window_size
-    mul = 1.0
+def Lee(img, size=None, noise_cv=0.5227):
+    """Return a float64 estimate using a separately specified speckle CV.
 
-    img_mean = uniform_filter(img, (size, size))
-    clean_mean = img_mean / mul
+    The default CV assumes single-look amplitude. Supply the appropriate
+    noise CV for other units or looks. Estimating it in the same window
+    as the signal variance cancels the adaptive gain.
+    """
+    size = Window_size if size is None else size
+    if not isinstance(size, (int, np.integer)) or size <= 0 or size % 2 == 0:
+        raise ValueError('Expected a positive odd window width')
+    if not np.isscalar(noise_cv) or not np.isfinite(noise_cv) or noise_cv <= 0:
+        raise ValueError('noise_cv must be finite and positive')
+    x = np.asarray(img)
+    if (x.ndim != 2 or not x.size or x.dtype.kind not in 'uif'
+            or not np.isfinite(x).all() or x.min() < 0):
+        raise ValueError('Expected a finite nonnegative 2-D image')
+    x = x.astype(np.float64, copy=False)
+    mean = uniform_filter(x, (size, size))
+    # Rolling sums may leave a tiny residual in an all-zero footprint.
+    if x.min() == 0:
+        np.maximum(mean, 0., out=mean)
+        mean[maximum_filter(x, size) == 0] = 0
+    local_var = uniform_filter(x ** 2, (size, size)) - mean ** 2
+    noise_var = mean ** 2 * noise_cv ** 2
+    signal_var = np.maximum((local_var - noise_var) / (1 + noise_cv ** 2), 0)
+    total = noise_var + signal_var
+    gain = np.divide(signal_var, total, out=np.zeros_like(total), where=total > 0)
+    return mean + gain * (x - mean)
 
-    img_sqr_mean = uniform_filter(img ** 2, (size, size))
-    img_variance = img_sqr_mean - img_mean ** 2
 
-    img_mean = np.where(img_mean == 0, eps, img_mean)
-    sigma = np.sqrt(img_variance) / img_mean
-
-    var = (img_variance + img_mean ** 2) / (sigma ** 2 + mul ** 2) - clean_mean ** 2
-    T = clean_mean ** 2 * sigma ** 2 + mul ** 2 * var
-    T = np.where(T == 0, eps, T)
-
-    img_weights = mul * var / T
-    img_output = clean_mean + img_weights * (img - img_mean)
-    return img_output
+# Compatibility with the separately named implementation in earlier scripts.
+lee_fixed_cv = Lee
 
 
 def save_slc(new_data, x, y, name):
+    from osgeo import gdal
     driver = gdal.GetDriverByName('GTiff')
     datatype = gdal.GDT_Float64
 
@@ -63,14 +80,9 @@ def save_slc(new_data, x, y, name):
 
 
 if __name__ == '__main__':
-    Num = 4
-    Ori_img = Test_box[Num]
-    pwr = read(Ori_img, (0, 0))
-    y_size, x_size = pwr.shape
+    import sys
+    from pathlib import Path
 
-    start = time.time()
-    clean = Lee(pwr)
-    clean = np.clip(clean, a_min=0, a_max=np.inf)
-    end = time.time()
-    print(end - start)
-    save_slc(clean, x_size, y_size, Save_box[Num])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from classical_baselines import main
+    main(only='Lee-fixedCV')
