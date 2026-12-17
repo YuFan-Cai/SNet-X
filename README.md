@@ -55,18 +55,18 @@ Keep both parts of the [TeacherNet B archive](Judgement-Real/TeacherNet/Weight/)
 <details>
 <summary>Run comparison filters and export MATLAB inputs</summary>
 
-The default Lee filter uses a separate noise coefficient of variation. Select `Lee-legacy` explicitly for the historical paper comparison. To compare both versions on Virtual-SAR A, run
+The [Lee filter](Filter/Lee/Lee.py) uses a separate noise coefficient of variation. The default `--noise-cv 0.5227` assumes single-look amplitude. The comparison script uses a 5 × 5 window for Virtual-SAR A and a 9 × 9 window for B, CP-SAR and ERS-1. To evaluate Lee on Virtual-SAR A, run
 
 ```bash
-python Filter/paper_baselines.py --methods Lee Lee-legacy --cases A --output outputs/lee
-python Judgement-Virtual.py --variant A Lee=outputs/lee/Lee_A.npy Lee-legacy=outputs/lee/Lee-legacy_A.npy
+python Filter/paper_baselines.py --methods Lee --cases A --output outputs/lee
+python Judgement-Virtual.py --variant A Lee=outputs/lee/Lee_A.npy
 ```
 
 For all four paper baselines, POAC requires additional Python packages. MuLoG-BM3D requires MATLAB and compatible MEX binaries. The bundled binaries target 64-bit Windows. Set `--matlab` to the executable path if MATLAB is outside your PATH.
 
 ```bash
 python -m pip install PyWavelets pytorch-wavelets "setuptools<81"
-python Filter/paper_baselines.py --methods Lee-legacy POAC deSpeckNet MuLoG-BM3D --output outputs/baselines
+python Filter/paper_baselines.py --methods Lee POAC deSpeckNet MuLoG-BM3D --output outputs/baselines
 python reproduce.py --baselines outputs/baselines --output outputs/comparison --export-mat
 ```
 

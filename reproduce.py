@@ -2,9 +2,8 @@
 
 From the repository root install torch, numpy, scipy, Pillow and rasterio.
 Run python reproduce.py --output outputs/published --export-mat for SNet-X.
-Use --baselines to add the outputs of Filter/paper_baselines.py. Lee is
-corrected by default. Select Lee-legacy explicitly in paper_baselines.py
-to reconstruct the original Lee row. Each result keeps its method name.
+Use --baselines to add the outputs of Filter/paper_baselines.py.
+The corrected Lee filter is scored without a paper match target.
 Use --runs to include best checkpoints trained by experiment.py.
 """
 import argparse
@@ -73,11 +72,7 @@ def main():
             del net
         paths = {name: pred/f"{name}_{v}.npy" for name in sources}
         if args.baselines:
-            lee = [name for name in ("Lee", "Lee-legacy", "Lee-fixedCV")
-                   if (args.baselines/f"{name}_A.npy").is_file()]
-            if not lee:
-                raise FileNotFoundError("Missing Lee or Lee-legacy predictions")
-            for method in (*lee, "POAC", "MuLoG-BM3D", "deSpeckNet"):
+            for method in ("Lee", "POAC", "MuLoG-BM3D", "deSpeckNet"):
                 paths[method] = args.baselines/f"{method}_{v}.npy"
                 for tag in (v,"CP","ERS"):
                     if not (args.baselines/f"{method}_{tag}.npy").is_file():
@@ -93,7 +88,8 @@ def main():
     if args.export_mat:
         command.extend(["--export-mat", str(out/"mats")])
     if args.baselines:
-        command.extend(["--predictions", str(args.baselines)])
+        # Use the same methods for both tables, even if the folder has stale outputs.
+        command.extend(["--predictions", str(args.baselines), "--methods", *paths])
     command.append("--teacher")
     if not args.skip_teacher:
         command.append("B")

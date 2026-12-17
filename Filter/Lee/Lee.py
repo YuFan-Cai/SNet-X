@@ -1,14 +1,12 @@
 """Multiplicative Lee filter for nonnegative single-band SAR amplitude.
 
 Use Lee(image, size=9, noise_cv=0.5227) or run this file with --help.
-The paper's historical comparison is isolated in paper_baselines.py.
 """
 from scipy.ndimage import maximum_filter, uniform_filter
 import numpy as np
 
 
 Window_size = 9  # A: 5 / B: 9
-eps = 1e-7
 
 Test_box = ['../../Data/Test/Virtual-SAR/Test-A.tiff',
             '../../Data/Test/Virtual-SAR/Test-B.tiff',
@@ -64,10 +62,6 @@ def Lee(img, size=None, noise_cv=0.5227):
     return mean + gain * (x - mean)
 
 
-# Compatibility with the separately named implementation in earlier scripts.
-lee_fixed_cv = Lee
-
-
 def save_slc(new_data, x, y, name):
     from osgeo import gdal
     driver = gdal.GetDriverByName('GTiff')
@@ -85,4 +79,4 @@ if __name__ == '__main__':
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from classical_baselines import main
-    main(only='Lee-fixedCV')
+    main(only='Lee')

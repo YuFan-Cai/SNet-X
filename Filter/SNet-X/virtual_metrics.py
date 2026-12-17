@@ -9,7 +9,7 @@ from scipy.ndimage import correlate1d
 
 ROOT = Path(__file__).resolve().parents[2]
 
-TABLE2 = {"Noisy": (1.2681, 15.4647, .2234), "Lee-legacy": (.6264, 24.2969, .5588),
+TABLE2 = {"Noisy": (1.2681, 15.4647, .2234),
           "POAC": (.3373, 20.8905, .4450), "MuLoG-BM3D": (.9553, 23.7250, .5065),
           "deSpeckNet": (.2151, 25.7529, .6617), "SNet-X": (.1465, 25.7875, .6706)}
 WINDOW = np.exp(-.5 * (np.arange(-5, 6) / 1.5)**2)

@@ -34,16 +34,17 @@ def audit(task):
             raise ValueError(f'Mismatch with MATLAB: {method} {scene} {k}')
     hp = np.asarray(r['H_shuffles']).reshape(groups,10).mean(axis=1)
     scores = 0.5*r['residual']+5000*np.abs(r['H']-hp)/hp
-    paper = PAPER[method][0 if scene=='CP' else 1]
+    # The corrected Lee filter has no matching Table 3 target.
+    paper = PAPER[method][0 if scene=='CP' else 1] if method in PAPER else None
     matlab = float(reference['M'])
     lo,hi = np.quantile(scores,[.025,.975])
     result = dict(scene=scene,method=method,paper=paper,matlab=matlab,
-                  matlab_match_2dp=round(matlab,2)==paper,
+                  matlab_match_2dp=None if paper is None else round(matlab,2)==paper,
                   minimum=float(scores.min()),maximum=float(scores.max()),
                   mean=float(scores.mean()),sd=float(scores.std(ddof=1)),q025=float(lo),q975=float(hi),
-                  inside_observed=bool(scores.min() <= paper <= scores.max()),
-                  inside_central95=bool(lo <= paper <= hi),
-                  hits_2dp=sum(round(float(v),2)==paper for v in scores),
+                  inside_observed=None if paper is None else bool(scores.min() <= paper <= scores.max()),
+                  inside_central95=None if paper is None else bool(lo <= paper <= hi),
+                  hits_2dp=None if paper is None else sum(round(float(v),2)==paper for v in scores),
                   M_at_expected_H=r['M_at_expected_H'],H=r['H'],residual=r['residual'],
                   blocks=r['blocks'],sha256=sha256(path.read_bytes()).hexdigest(),
                   input_sha256=sha256(raw.read_bytes()).hexdigest(),
@@ -66,9 +67,10 @@ def main():
         p.error('Need at least two groups and one worker')
     with args.matlab.open(encoding='utf-8-sig',newline='') as f:
         refs={r['file']:r for r in csv.DictReader(f)}
-    methods=['Lee-legacy','POAC','MuLoG-BM3D','deSpeckNet','SNet-X']
-    if 'Lee-legacy_CP.mat' not in refs:
-        p.error('Use --methods Lee-legacy in paper_baselines.py and run_M on the matching MAT files.')
+    methods=['Lee','POAC','MuLoG-BM3D','deSpeckNet','SNet-X']
+    for scene in ('CP','ERS'):
+        if f'Lee_{scene}.mat' not in refs:
+            p.error(f'Missing Lee_{scene}.mat in MATLAB CSV. Run run_M on the matching MAT files.')
     tasks=[(args.repo,args.inputs,args.snet or args.inputs,scene,method,args.groups,args.seed,refs[method+'_'+scene+'.mat'])
            for scene in ('CP','ERS') for method in methods]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
