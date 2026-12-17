@@ -1,87 +1,62 @@
-import torch.nn as nn
+"""SNet-X with differentiable Conv-X kernels and unchanged state_dict keys."""
+from copy import deepcopy
+
 import torch
-from einops import rearrange
+import torch.nn as nn
+import torch.nn.functional as F
 
 
-# Conv → out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out, self.weight), dim=1)
-
-# Res-Conv →  center = out[:, :, :, self.kernel // 2].unsqueeze(dim=-1)
-#             center_ = rearrange(center, 'b c n l -> b n (c l)', l=1)
-#             center_ = self.linear(center_)
-#             out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out, self.weight), dim=1) + center_
-
-# LMMSE-Conv → Mean = out.mean(dim=-1, keepdim=True)
-#              Mean_ = rearrange(Mean, 'b c n l -> b n (c l)', l=1)
-#              Mean_ = self.linear(Mean_)
-#              out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out - Mean, self.weight), dim=1) + Mean_
-
-# Diffusion-Conv → center = out[:, :, :, self.kernel // 2].unsqueeze(dim=-1)
-#                  center_ = rearrange(center, 'b c n l -> b n (c l)', l=1)
-#                  center_ = self.linear(center_)
-#                  out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out - center, self.weight), dim=1) + center_
-
-
-class CONV_A(nn.Module):
+class _ConvX(nn.Module):
     def __init__(self, in_channel, out_channel, kernel_size=3, dilation=1):
-        super(CONV_A, self).__init__()
-        pad = kernel_size // 2 * int(dilation)
-        self.pad = nn.ReplicationPad2d((pad, pad, pad, pad))
-        self.unfold = nn.Unfold(kernel_size=kernel_size, dilation=dilation, padding=0, stride=1)
-
-        self.linear = nn.Linear(in_channel, out_channel, bias=False)
-        torch.nn.init.xavier_uniform_(self.linear.weight, gain=nn.init.calculate_gain('relu'))
-
+        super().__init__()
+        if kernel_size < 1 or kernel_size % 2 == 0 or dilation < 1:
+            raise ValueError("Conv-X requires a positive odd kernel and positive dilation")
+        self.size = kernel_size
+        self.dilation = dilation
+        self.radius = kernel_size // 2 * dilation
+        self.pad = nn.ReplicationPad2d(self.radius)
         self.kernel = kernel_size * kernel_size
-        kernel = torch.empty(in_channel, self.kernel, out_channel)
-        self.weight = torch.nn.Parameter(data=kernel, requires_grad=True)
-        torch.nn.init.xavier_uniform_(kernel, gain=nn.init.calculate_gain('relu'))
+        # Preserve the released checkpoint's (input, tap, output) layout.
+        self.linear = nn.Linear(in_channel, out_channel, bias=False)
+        self.weight = nn.Parameter(torch.empty(in_channel, self.kernel, out_channel))
+        for param in (self.linear.weight, self.weight):
+            nn.init.xavier_uniform_(param, gain=nn.init.calculate_gain("relu"))
 
     def forward(self, x):
-        # Unfold
-        _, _, h, w = x.shape
-        out = self.pad(x)
-        out = self.unfold(out)
-        out = rearrange(out, 'b (c k) n -> b c n k', k=self.kernel)
+        return F.conv2d(self.pad(x), self.effective_weight(), dilation=self.dilation)
 
-        # Numerical Reconstruction
-        Mean = out.mean(dim=-1, keepdim=True)
-        Mean_ = rearrange(Mean, 'b c n l -> b n (c l)', l=1)
-        Mean_ = self.linear(Mean_)
-        out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out - Mean, self.weight), dim=1) + Mean_
-
-        # Fold
-        out = rearrange(out, 'b (h w) c -> b c h w', h=h, w=w)
-        return out
+    @torch.no_grad()
+    def freeze_kernel(self):
+        """Materialize a fixed kernel for inference only."""
+        weight = self.effective_weight()
+        layer = nn.Conv2d(weight.shape[1], weight.shape[0], self.size,
+                          padding=self.radius, dilation=self.dilation,
+                          padding_mode="replicate", bias=False,
+                          device=weight.device, dtype=weight.dtype)
+        layer.weight.copy_(weight)
+        return layer.requires_grad_(False)
 
 
-class CONV_B(nn.Module):
-    def __init__(self, in_channel, out_channel, kernel_size=3, dilation=1):
-        super(CONV_B, self).__init__()
-        pad = kernel_size // 2 * int(dilation)
-        self.pad = nn.ReplicationPad2d((pad, pad, pad, pad))
-        self.unfold = nn.Unfold(kernel_size=kernel_size, dilation=dilation, padding=0, stride=1)
+class CONV_A(_ConvX):
+    """LMMSE-Conv: distribute the mean term equally over all taps."""
 
-        self.linear = nn.Linear(in_channel, out_channel, bias=False)
-        torch.nn.init.xavier_uniform_(self.linear.weight, gain=nn.init.calculate_gain('relu'))
+    def effective_weight(self):
+        w = self.weight.permute(2, 0, 1)
+        correction = (self.linear.weight - w.sum(-1)) / self.kernel
+        return (w + correction.unsqueeze(-1)).unflatten(-1, (self.size, self.size)).contiguous()
 
-        self.kernel = kernel_size * kernel_size
-        kernel = torch.empty(in_channel, self.kernel, out_channel)
-        self.weight = torch.nn.Parameter(data=kernel, requires_grad=True)
-        torch.nn.init.xavier_uniform_(kernel, gain=nn.init.calculate_gain('relu'))
 
-    def forward(self, x):
-        _, _, h, w = x.shape
-        out = self.pad(x)
-        out = self.unfold(out)
-        out = rearrange(out, 'b (c k) n -> b c n k', k=self.kernel)
+class CONV_B(_ConvX):
+    """Diffusion-Conv: only the center tap receives the correction."""
 
-        center = out[:, :, :, self.kernel // 2].unsqueeze(dim=-1)
-        center_ = rearrange(center, 'b c n l -> b n (c l)', l=1)
-        center_ = self.linear(center_)
-
-        out = torch.sum(torch.einsum('b h n k, h k d -> b h n d', out - center, self.weight), dim=1) + center_
-        out = rearrange(out, 'b (h w) c -> b c h w', h=h, w=w)
-        return out
+    def effective_weight(self):
+        w = self.weight.permute(2, 0, 1)
+        center = self.kernel // 2
+        # The original center multiplies x_center - x_center and cancels.
+        left, right = w[..., :center], w[..., center + 1:]
+        middle = self.linear.weight - left.sum(-1) - right.sum(-1)
+        return torch.cat((left, middle.unsqueeze(-1), right), -1).unflatten(
+            -1, (self.size, self.size)).contiguous()
 
 
 class Block_A(nn.Module):
@@ -160,7 +135,7 @@ class Mixer(nn.Module):
         self.model_A = SD_A(channels=1)
         self.model_B = SD_B(channels=1)
 
-    def forward(self, x, key):
+    def forward(self, x, key=False):
         x = x.unsqueeze(dim=1)
         clean_A = self.model_A(x)
         if key:
@@ -179,3 +154,17 @@ class Apply(nn.Module):
         x = x.unsqueeze(dim=1)
         clean = self.model_A(x)
         return clean[:, 0, :, :]
+
+    @torch.no_grad()
+    def fused(self):
+        """Return an independent eval-only copy, with no per-tile folding."""
+        result = deepcopy(self).eval()
+        for block in result.model_A.net:
+            block.kernel = block.kernel.freeze_kernel()
+        return result.requires_grad_(False)
+
+    @property
+    def halo(self):
+        # Sum of all per-layer radii for this stride-1 network (29 pixels).
+        return sum(layer.kernel.padding[0] if isinstance(layer.kernel, nn.Conv2d)
+                   else layer.kernel.radius for layer in self.model_A.net)

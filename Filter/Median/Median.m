@@ -4,7 +4,7 @@ m = 5;
 n = 5;
 
 Test_box = {'../../Data/Test/Virtual-SAR/Test-A.tiff';
-            '../../Data/Test/Virtual-SAR/Refer-B.tiff';
+            '../../Data/Test/Virtual-SAR/Test-B.tiff';
             '../../Data/Test/Sentinel-1A/Test-VH.tiff';
             '../../Data/Test/CP-SAR/Test-RR.tiff';
             '../../Data/Test/ERS-1/Test-VV.tiff'};

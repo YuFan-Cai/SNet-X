@@ -1,27 +1,31 @@
-from osgeo import gdal
-import scipy.io
+"""Compute M for one aligned, unscaled pair of images.
+
+From the repository root, run both paper tables with
+  python reproduce.py --output outputs/published --export-mat
+For one image pair, run
+  python Judgement-Real/M-index/Evaluation.py --scene CP --filtered outputs/published/predictions/SNet-X_CP.npy
+
+Use Judgement-Real/replicate_real.py for batches and run_M.m for the
+MATLAB implementation. NumPy and MATLAB generate different shuffles.
+"""
+import argparse
+import json
+from pathlib import Path
+import sys
+
 import numpy as np
-from scipy.special import gamma
-import pywt
-import matplotlib.pyplot as plt
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from replicate_real import m_index, read as read_band, SCENES
 
 
 eps = 1e-7
 L = 1
 
-Test_box = ['../../Data/Test/Sentinel-1A/Test-VH.tiff',
-            '../../Data/Test/CP-SAR/Test-RR.tiff',
-            '../../Data/Test/ERS-1/Test-VV.tiff']
 
-
-def read(file, coordinate):
-    dataset = gdal.Open(file)
-    x_, y_ = coordinate
-    width = dataset.RasterXSize
-    height = dataset.RasterYSize
-    data = dataset.ReadAsArray(x_, y_, width, height)
-    del dataset
-    return data
+def read(file, coordinate=(0, 0)):
+    x, y = coordinate
+    return read_band(Path(file))[y:, x:]
 
 
 def ENL(img):
@@ -110,6 +114,7 @@ def Qr(processed, original):
 
 
 def Gaussian_Gamma_filter(img):
+    from scipy.special import gamma
     Afa = 3   # gamma(Afa) = round(out += i ** (2 - 1) * math.exp(-i) for i in range(20))
     Beta = 1.5
     sigma = 4 / np.pi
@@ -157,63 +162,65 @@ def Gaussian_Gamma_filter(img):
 
 
 def Wavelet(img):
+    import pywt
     cA, (cH, cV, cD) = pywt.dwt2(img, 'haar')
     sigma = 1 / 0.6745 * np.median(np.abs(cD))
     return sigma
 
 
-if __name__ == '__main__':
-    Num = 1
-    Test_file = Test_box[Num]
-    I = read(Test_file, (0, 0))
-    I = np.float64(I)
+def legacy_metrics(original, filtered):
+    # EPD historically replaced zeros in place. Keep the input arrays intact.
+    i, f = original.copy(), filtered.copy()
+    stats = {"ENL": ENL(f), "TCR": TCR(f, i), "EPI": EPI(f, i),
+             "EPD-X": EPD(f, i, 1), "EPD-Y": EPD(f, i, 0)}
+    ratio = i/f
+    mean, var = ratio.mean(), ratio.var()
+    stats["MOR"] = mean
+    stats["RI"] = np.log2(abs(mean-1)+2) * np.log2(abs(var-1/L)+2)
+    return {key: float(value) if np.isfinite(value) else None for key, value in stats.items()}
 
-    Process_img = '../../Clean.tiff'
-    F = read(Process_img, (0, 0))
-    F = np.float64(F)
 
-    ENL_X = ENL(F)
-    print('ENL:', ENL_X)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--scene", choices=SCENES, help="Use a published noisy scene")
+    source.add_argument("--noisy", type=Path, help="Custom noisy TIFF or NPY")
+    parser.add_argument("--filtered", type=Path, required=True, help="Filtered TIFF or NPY")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--trials", type=int, default=10)
+    parser.add_argument("--legacy", action="store_true", help="Include ENL, TCR, EPI, EPD, MOR and RI")
+    parser.add_argument("--export-mat", type=Path, help="Save the unchanged I/F pair for run_M.m")
+    if len(sys.argv) == 1:
+        parser.print_help()
+        return
+    args = parser.parse_args()
+    if args.seed < 0 or args.trials < 1:
+        parser.error("Use a nonnegative seed and at least one permutation.")
+    source_path = args.noisy
+    if args.scene:
+        scene, pol = SCENES[args.scene]
+        source_path = Path(__file__).resolve().parents[2] / "Data/Test" / scene / f"Test-{pol}.tiff"
+    for path in (source_path, args.filtered):
+        if not path.is_file():
+            parser.error(f"Missing input: {path}")
+    noisy, filtered = read(source_path), read(args.filtered)
+    if noisy.shape != filtered.shape or min(noisy.shape) <= 25:
+        parser.error("Expected matching dimensions larger than 25 pixels per side.")
+    result = {"noisy": str(source_path), "filtered": str(args.filtered),
+              "zero_count": int((filtered == 0).sum()), "seed": args.seed, "trials": args.trials,
+              "metrics": m_index(noisy, filtered, args.seed, args.trials)}
+    if args.legacy:
+        result["legacy"] = legacy_metrics(noisy, filtered)
+    if args.export_mat:
+        from scipy.io import savemat
+        target = args.export_mat
+        if target.suffix.lower() != ".mat" or target.exists():
+            parser.error("Choose a new .mat file for the I/F pair.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as stream:
+            savemat(stream, {"I": noisy, "F": filtered})
+    print(json.dumps(result, indent=2, allow_nan=False))
 
-    tcr = TCR(F, I)
-    print('TCR:', tcr)
 
-    epi = EPI(F, I)
-    print('EPI:', epi)
-
-    epd = EPD(F, I, 1)
-    print('EPD-X:', epd)
-
-    epd = EPD(F, I, 0)
-    print('EPD-Y:', epd)
-
-    # q = Qr(F, I)
-    # print('Qr:', q)
-
-    record = np.zeros_like(F)
-    record[F == 0] = 1
-    num = np.sum(record)
-    print('Zero points:', num)
-    F[F == 0] = 1
-    rate_map = I / F
-
-    mul = np.mean(rate_map)
-    print('MOR: ', mul)
-
-    var = np.std(rate_map) ** 2
-    RI = np.log2(np.abs(mul - 1) + 2) * np.log2(np.abs(var - 1 / L) + 2)
-    print('RI: ', RI)
-
-    plt.imshow(rate_map)
-    plt.colorbar()
-    plt.show()
-    plt.close()
-
-    driver = gdal.GetDriverByName('GTiff')
-    datatype = gdal.GDT_Float64
-    H, W = rate_map.shape
-    ori = driver.Create('./Ratio.tiff', W, H, 1, datatype)
-    ori.GetRasterBand(1).WriteArray(rate_map)
-
-    save_img = './data/'
-    scipy.io.savemat(save_img + 'result.mat', mdict={'I': I, 'F': F})
+if __name__ == "__main__":
+    main()

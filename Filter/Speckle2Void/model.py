@@ -1,7 +1,6 @@
 import torch.nn as nn
 import torch
 import torch.nn.functional as F
-import torchvision.transforms.functional as tf
 
 
 class block(nn.Module):
@@ -70,7 +69,8 @@ class Speckle2Void(nn.Module):
         else:
             out_1 = self.dynamic_shift(out_1, 2)
 
-        out_2 = tf.rotate(x, 180)
+        # Exact quarter turns. Keep all pixels on rectangular tiles.
+        out_2 = torch.rot90(x, 2, (-2, -1))
         out_2 = self.layer_in_1(out_2)[:, :, :-1, :]
         out_2 = self.net_1(out_2)
         out_2 = self.layer_out_1(out_2)[:, :, :-1, :]
@@ -78,21 +78,21 @@ class Speckle2Void(nn.Module):
             out_2 = self.dynamic_shift(out_2, 1)
         else:
             out_2 = self.dynamic_shift(out_2, 2)
-        out_2 = tf.rotate(out_2, -180)
+        out_2 = torch.rot90(out_2, -2, (-2, -1))
 
-        out_3 = tf.rotate(x, 90)
+        out_3 = torch.rot90(x, 1, (-2, -1))
         out_3 = self.layer_in_2(out_3)[:, :, :-1, :]
         out_3 = self.net_2(out_3)
         out_3 = self.layer_out_2(out_3)[:, :, :-1, :]
         out_3 = self.dynamic_shift(out_3, 1)
-        out_3 = tf.rotate(out_3, -90)
+        out_3 = torch.rot90(out_3, -1, (-2, -1))
 
-        out_4 = tf.rotate(x, 270)
+        out_4 = torch.rot90(x, 3, (-2, -1))
         out_4 = self.layer_in_2(out_4)[:, :, :-1, :]
         out_4 = self.net_2(out_4)
         out_4 = self.layer_out_2(out_4)[:, :, :-1, :]
         out_4 = self.dynamic_shift(out_4, 1)
-        out_4 = tf.rotate(out_4, -270)
+        out_4 = torch.rot90(out_4, -3, (-2, -1))
 
         out = torch.stack([out_1, out_2, out_3, out_4], dim=2)
         out = self.head_1(out).squeeze(dim=2)

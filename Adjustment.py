@@ -1,62 +1,67 @@
-from osgeo import gdal
-import cv2
-from tqdm import *
-import os
+"""Generate B files in a separate directory. No changes to published A/B files."""
+import argparse
+from pathlib import Path
+import sys
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "Filter/SNet-X"))
+from build_pairs import grayscale, make_b
 
 
-def read(file, coordinate):
-    dataset = gdal.Open(file)
-    x_, y_ = coordinate
-    width = dataset.RasterXSize
-    height = dataset.RasterYSize
-    data = dataset.ReadAsArray(x_, y_, width, height)
-    del dataset
-    return data
+def center2(x, cubic):
+    """OpenCV x2 followed by the centered test crop, for float64 test images."""
+    if x.ndim != 2 or x.dtype != np.float64 or not np.isfinite(x).all():
+        raise ValueError("Expected a single finite float64 band")
+    h, w = x.shape
+    a = x
+    for n in (w, h):
+        # OpenCV samples (j+.5)/2-.5, with edge replication.
+        idx = np.arange(n - n//2, n - n//2 + n)
+        if cubic:
+            base = (2*idx-1)//4
+            q = np.take(a, base[:, None]+np.arange(-1,3), axis=1, mode="clip")
+            weights = np.array([[-9, 67, 225, -27], [-27, 225, 67, -9]])/256.
+            a = (q*weights[idx % 2]).sum(axis=-1).T
+        else:
+            a = a[:, idx//2].T
+    return a
 
 
-if __name__ == '__main__':
-    mode = 1
-    if mode == 0:
-        Process_img = './Data/Train/Noisy_A/'
-        Save_p = './Data/Train/Noisy_B/'
-        Reference = './Data/Train/Clean_A/'
-        Save_r = './Data/Train/Clean_B/'
-        File = os.listdir(Process_img)
-        scale = 2
-        if not os.path.exists(Save_p):
-            os.makedirs(Save_p)
-        if not os.path.exists(Save_r):
-            os.makedirs(Save_r)
-        with tqdm(total=len(File)) as t0:
-            for i in File:
-                pro = read(Process_img + i, (0, 0))
-                refer = read(Reference + i, (0, 0))
-                h, w = pro.shape
-                pro = cv2.resize(pro, (h * scale, w * scale), interpolation=cv2.INTER_CUBIC)
-                refer = cv2.resize(refer, (h * scale, w * scale), interpolation=cv2.INTER_NEAREST)
-                cv2.imwrite(Save_p + i, pro[h:2*h, w:2*w])
-                cv2.imwrite(Save_r + i, refer[h:2*h, w:2*w])
-                t0.update(1)
-            t0.close()
-    else:
-        scale = 2
-        test_input = './Data/Test/Virtual-SAR/Test-A.tiff'
-        test_label = './Data/Test/Virtual-SAR/Refer-A.tiff'
-        pro = read(test_input, (0, 0))
-        h, w = pro.shape
-        refer = read(test_label, (0, 0))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=ROOT/"Data")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--mode", choices=["train", "test", "both"], default="both")
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=False)
+    if args.mode != "test":
+        src, dst = args.data/"Train", args.output/"Train"
+        names = sorted(p.name for p in (src/"Noisy_A").glob("*.jpg"))
+        if not names or names != sorted(p.name for p in (src/"Clean_A").glob("*.jpg")):
+            raise ValueError("Need paired A JPEGs with identical filenames")
+        for k in ("Noisy_B", "Clean_B"):
+            (dst/k).mkdir(parents=True)
+        for name in names:
+            pair = [grayscale((src/k/name).read_bytes()) for k in ("Noisy_A", "Clean_A")]
+            for kind, blob in zip(("Noisy_B", "Clean_B"), make_b(*pair)):
+                (dst/kind/name).write_bytes(blob)
+        print("Training pairs (bottom-right crop)", len(names))
+    if args.mode != "train":
+        import rasterio
+        src, dst = args.data/"Test/Virtual-SAR", args.output/"Test/Virtual-SAR"
+        dst.mkdir(parents=True)
+        for kind in ("Test", "Refer"):
+            with rasterio.open(src/f"{kind}-A.tiff") as ds:
+                if ds.count != 1:
+                    raise ValueError("Expected one band")
+                a = center2(ds.read(1).astype(np.float64), cubic=(kind=="Test"))
+            with rasterio.open(dst/f"{kind}-B.tiff", "w", driver="GTiff", height=a.shape[0],
+                               width=a.shape[1], count=1, dtype="float64") as ds:
+                ds.write(a, 1)
+        print("Test pair (center crop)", dst)
 
-        pro = cv2.resize(pro, (h * scale, w * scale), interpolation=cv2.INTER_CUBIC)
-        pro = pro[(h * scale)//2 - h//2:(h * scale)//2 + h//2, (w * scale)//2 - w//2:(w * scale)//2 + w//2]
-        refer = cv2.resize(refer, (h * scale, w * scale), interpolation=cv2.INTER_NEAREST)
-        refer = refer[(h * scale)//2 - h//2:(h * scale)//2 + h//2, (w * scale)//2 - w//2:(w * scale)//2 + w//2]
 
-        H, W = pro.shape
-        driver = gdal.GetDriverByName('GTiff')
-        datatype = gdal.GDT_Float64
-        ori = driver.Create('./Data/Test/Virtual-SAR/Test-B.tiff', W, H, 1, datatype)
-        ori.GetRasterBand(1).WriteArray(pro)
-
-        ori = driver.Create('./Data/Test/Virtual-SAR/Refer-B.tiff', W, H, 1, datatype)
-        ori.GetRasterBand(1).WriteArray(refer)
-    exit()
+if __name__ == "__main__":
+    main()

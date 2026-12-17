@@ -1,22 +1,15 @@
-from osgeo import gdal
 import torch.utils.data as data
 import torch.optim as optim
 import os
-from tqdm import *
 import torch
 import torch.backends.cudnn as cudnn
-import matplotlib.pyplot as plt
 import torch.nn as nn
 import numpy as np
-from apex import amp
 import torch.optim.lr_scheduler as lrs
-import cv2
 import random
 
 
 rotate = [0, 90, 180, 270, 360, 720]  # No mention
-os.environ['CUDA_VISIBLE_DEVICES'] = '0'
-cudnn.benchmark = True
 size = 32  # 40×40
 
 
@@ -30,6 +23,8 @@ class Data(data.Dataset):
         return len(self.image)
 
     def __getitem__(self, idx):
+        import cv2
+        from osgeo import gdal
         dataset_img = gdal.Open(self.image[idx])
         dataset_label = gdal.Open(self.label[idx])
         width = dataset_img.RasterXSize
@@ -81,6 +76,8 @@ class deSpeckNet(nn.Module):
 
 
 def valid(model, Mode):
+    from osgeo import gdal
+    import matplotlib.pyplot as plt
     if Mode == 0:
         Test_file = '../../Data/Test/Virtual-SAR/Test-A.tiff'
         Refer_img = '../../Data/Test/Virtual-SAR/Refer-A.tiff'
@@ -138,6 +135,8 @@ class TVLoss(nn.Module):
 
 
 def train(train_data, model, op, sch, save_path, Ep, Mode):
+    from apex import amp
+    from tqdm import tqdm
     if not os.path.exists(save_path):
         os.makedirs(save_path)
     Best = valid(model, Mode)
@@ -189,6 +188,9 @@ def train(train_data, model, op, sch, save_path, Ep, Mode):
 
 
 if __name__ == '__main__':
+    from apex import amp
+    os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+    cudnn.benchmark = True
     M0 = 0
     if M0 == 0:
         data_path = '../../Data/Train/Noisy_A/'

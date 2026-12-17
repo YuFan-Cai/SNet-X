@@ -1,12 +1,8 @@
 import torch
 from pytorch_wavelets import DWTForward, DWTInverse
-from osgeo import gdal
 import numpy as np
 import os
-import matplotlib.pyplot as plt
 import time
-
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
 
 Test_box = ['../../Data/Test/Virtual-SAR/Test-A.tiff',
             '../../Data/Test/Virtual-SAR/Test-B.tiff',
@@ -46,6 +42,9 @@ def wavelet_inverse(ll, feature):
 
 
 if __name__ == '__main__':
+    from osgeo import gdal
+    import matplotlib.pyplot as plt
+    os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
     Num = 4
     Test_file = Test_box[Num]
     img = gdal.Open(Test_file)
