@@ -2,7 +2,7 @@ from osgeo import gdal
 import torch.utils.data as data
 import torch.optim as optim
 import os
-from tqdm import *
+from tqdm import tqdm
 import torch
 import torch.backends.cudnn as cudnn
 import matplotlib.pyplot as plt
@@ -18,7 +18,6 @@ rotate = [0, 90, 180, 270, 360, 720]  # No mention
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 cudnn.benchmark = True
 size = 32  # 256×256
-eps = 1e-7
 
 
 class Data(data.Dataset):
@@ -189,11 +188,9 @@ if __name__ == '__main__':
     if M0 == 0:
         data_path = '../../Data/Train/Noisy_A/'
         label_path = '../../Data/Train/Clean_A/'
-        mode_name = 'model_A.pth'
     else:
         data_path = '../../Data/Train/Noisy_B/'
         label_path = '../../Data/Train/Clean_B/'
-        mode_name = 'model_B.pth'
 
     file_list = os.listdir(data_path)
     DATA = []

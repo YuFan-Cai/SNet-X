@@ -9,6 +9,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent / "Filter/SNet-X"))
 from virtual_metrics import main, score, enl as ENL
 
+# Public metric names retained for existing callers.
+__all__ = ["ENL", "PSNR", "SSIM", "Judgement", "score", "main"]
+
 
 def Judgement(pro, ref, Range=255, cv=.5227):
     result = score(pro, ref, Range, cv)

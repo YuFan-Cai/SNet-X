@@ -9,7 +9,6 @@ from sklearn import svm
 import time
 import Estimate
 import matplotlib.colors as col
-import cv2
 
 
 color = ['purple', 'green', 'red']

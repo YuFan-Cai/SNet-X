@@ -2,7 +2,7 @@ from osgeo import gdal
 import torch.utils.data as data
 import torch.optim as optim
 import os
-from tqdm import *
+from tqdm import tqdm
 import torch
 import torch.backends.cudnn as cudnn
 import matplotlib.pyplot as plt
@@ -15,14 +15,12 @@ import torch.optim.lr_scheduler as lrs
 from scipy.ndimage.filters import gaussian_filter, median_filter
 import random
 import cv2
-import copy
 
 
 rotate = [0, 90, 180, 270, 360, 720]
 mode = [0, 1, 2, 3]
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
 cudnn.benchmark = True
-eps = 1e-7
 window = [9, 11, 13, 15]
 combine = [16, 32, 64, 128, 256]
 
@@ -94,8 +92,6 @@ def valid(Model, Mode):
         Test_file = '../../Data/Test/Virtual-SAR/Test-B.tiff'
         Refer_img = '../../Data/Test/Virtual-SAR/Refer-B.tiff'
         Real_img = '../../Data/Test/CP-SAR/Test-RR.tiff'
-
-    # Model = copy.deepcopy(Model).to('cpu')
 
     img = gdal.Open(Test_file)
     width = img.RasterXSize

@@ -2,11 +2,10 @@ from osgeo import gdal
 import torch.utils.data as data
 import torch.optim as optim
 import os
-from tqdm import *
+from tqdm import tqdm
 import torch
 import torch.backends.cudnn as cudnn
 import matplotlib.pyplot as plt
-import torch.nn as nn
 import numpy as np
 from apex import amp
 import torch.optim.lr_scheduler as lrs

@@ -10,7 +10,7 @@ import torch
 
 import Net
 from benchmark import measure, errors
-from train import ROOT, objective
+from train import ROOT
 from inference import load_model, predict
 from experiment import step
 from build_pairs import digest

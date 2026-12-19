@@ -124,12 +124,12 @@ def objective(model, image, label, joint=False, amp=False):
     with torch.autocast(image.device.type, enabled=amp):
         prediction = model(image, key=joint)
     if joint:
-        master, slave = prediction
-        agreement = (master.float() - slave.float()).square().mean()
+        main, auxiliary = prediction
+        agreement = (main.float() - auxiliary.float()).square().mean()
     else:
-        master = prediction
+        main = prediction
         agreement = image.new_zeros(())
-    regression = (master.float() - label.float()).square().mean()
+    regression = (main.float() - label.float()).square().mean()
     return regression + agreement, regression, agreement
 
 

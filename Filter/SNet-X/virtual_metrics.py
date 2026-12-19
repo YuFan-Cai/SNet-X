@@ -103,7 +103,7 @@ def main():
     args = parser.parse_args()
     predictions = {}
     for pair in args.files:
-        name, sep, path = pair.partition("=")
+        name, _, path = pair.partition("=")
         if not name or not path or name in ("Noisy", "Reference") or name in predictions:
             parser.error(f"Need a distinct model name and path: {pair}")
         predictions[name] = Path(path)

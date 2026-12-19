@@ -1,10 +1,10 @@
 """Compare deployment precision and memory layout on all four paper scenes."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 
 import torch
-import numpy as np
 from benchmark import errors, measure
 from inference import HERE, EXAMPLES, load_model, predict
 from train import read_band
@@ -38,7 +38,7 @@ def main():
                 result = predict(model, image)
                 if not torch.isfinite(result).all():
                     raise FloatingPointError(name)
-                row = measure(lambda: predict(model, image), device, args.repeats)
+                row = measure(partial(predict, model, image), device, args.repeats)
                 row["error"] = errors(result, ref)
                 if label is not None:
                     row["metrics"] = score(result.float().cpu().numpy(), label)

@@ -8,29 +8,6 @@ import numpy as np
 
 Window_size = 9  # A: 5 / B: 9
 
-Test_box = ['../../Data/Test/Virtual-SAR/Test-A.tiff',
-            '../../Data/Test/Virtual-SAR/Test-B.tiff',
-            '../../Data/Test/Sentinel-1A/Test-VH.tiff',
-            '../../Data/Test/CP-SAR/Test-RR.tiff',
-            '../../Data/Test/ERS-1/Test-VV.tiff']
-
-Save_box = ['./Lee-Virtual-SAR-A.tiff',
-            './Lee-Virtual-SAR-B.tiff',
-            './Lee-Sentinel-1A.tiff',
-            './Lee-CP-SAR.tiff',
-            './Lee-ERS-1.tiff']
-
-
-def read(file, coordinate):
-    from osgeo import gdal
-    dataset = gdal.Open(file)
-    x_, y_ = coordinate
-    width = dataset.RasterXSize
-    height = dataset.RasterYSize
-    data = dataset.ReadAsArray(x_, y_, width, height)
-    del dataset
-    return data
-
 
 def Lee(img, size=None, noise_cv=0.5227):
     """Return a float64 estimate using a separately specified speckle CV.
@@ -60,17 +37,6 @@ def Lee(img, size=None, noise_cv=0.5227):
     total = noise_var + signal_var
     gain = np.divide(signal_var, total, out=np.zeros_like(total), where=total > 0)
     return mean + gain * (x - mean)
-
-
-def save_slc(new_data, x, y, name):
-    from osgeo import gdal
-    driver = gdal.GetDriverByName('GTiff')
-    datatype = gdal.GDT_Float64
-
-    ori = driver.Create(name, x, y, 1, datatype)
-    ori.GetRasterBand(1).WriteArray(new_data)
-    del ori
-    del new_data
 
 
 if __name__ == '__main__':
