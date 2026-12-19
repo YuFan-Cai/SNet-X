@@ -59,101 +59,75 @@ class CONV_B(_ConvX):
             -1, (self.size, self.size)).contiguous()
 
 
-class Block_A(nn.Module):
-    def __init__(self, in_channel, out_channel, kernel_size=3, dilation=1, act=True):
-        super(Block_A, self).__init__()
-        self.kernel = CONV_A(in_channel, out_channel, kernel_size, dilation)
+class _Block(nn.Module):
+    """A Conv-X layer with an optional activation."""
 
-        self.key = act
-        if act:
-            self.act = nn.ReLU(True)
+    def __init__(self, in_channel, out_channel, kernel_size=3, dilation=1, act=True):
+        super().__init__()
+        self.kernel = self.kernel_type(in_channel, out_channel, kernel_size, dilation)
+        self.act = nn.ReLU(inplace=True) if act else nn.Identity()
 
     def forward(self, x):
-        out = self.kernel(x)
-
-        if self.key:
-            out = self.act(out)
-        return out
+        return self.act(self.kernel(x))
 
 
-class Block_B(nn.Module):
-    def __init__(self, in_channel, out_channel, kernel_size=3, dilation=1, act=True):
-        super(Block_B, self).__init__()
-        self.kernel = CONV_B(in_channel, out_channel, kernel_size, dilation)
-
-        self.key = act
-        if act:
-            self.act = nn.ReLU(True)
-
-    def forward(self, x):
-        out = self.kernel(x)
-
-        if self.key:
-            out = self.act(out)
-        return out
+class Block_A(_Block):
+    kernel_type = CONV_A
 
 
-class SD_A(nn.Module):
+class Block_B(_Block):
+    kernel_type = CONV_B
+
+
+class _Branch(nn.Module):
+    """Shared 17-layer layout. Keep net.<index>.kernel for released weights."""
+
     def __init__(self, channels):
-        super(SD_A, self).__init__()
-        num_of_layers = 15
-        Feature = 64
-        D = [1, 1, 1, 2, 2, 2, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+        super().__init__()
+        block = self.block_type
+        features = 64
+        hidden_dilations = (1, 1, 1, 2, 2, 2, 3, 3, 3, 2, 2, 2, 1, 1, 1)
 
-        layers = [Block_A(in_channel=channels, out_channel=Feature)]
-        for i in range(num_of_layers):
-            layers.append(Block_A(in_channel=Feature, out_channel=Feature, dilation=D[i]))
-        layers.append(Block_A(in_channel=Feature, out_channel=channels, act=False))
+        layers = [block(channels, features)]
+        for dilation in hidden_dilations:
+            layers.append(block(features, features, dilation=dilation))
+        layers.append(block(features, channels, act=False))
         self.net = nn.Sequential(*layers)
 
     def forward(self, x):
-        x = self.net(x)
-        return x
+        return self.net(x)
 
 
-class SD_B(nn.Module):
-    def __init__(self, channels):
-        super(SD_B, self).__init__()
-        num_of_layers = 15
-        Feature = 64
-        D = [1, 1, 1, 2, 2, 2, 3, 3, 3, 2, 2, 2, 1, 1, 1]
+class SD_A(_Branch):
+    block_type = Block_A
 
-        layers = [Block_B(in_channel=channels, out_channel=Feature)]
-        for i in range(num_of_layers):
-            layers.append(Block_B(in_channel=Feature, out_channel=Feature, dilation=D[i]))
-        layers.append(Block_B(in_channel=Feature, out_channel=channels, act=False))
-        self.net = nn.Sequential(*layers)
 
-    def forward(self, x):
-        x = self.net(x)
-        return x
+class SD_B(_Branch):
+    block_type = Block_B
 
 
 class Mixer(nn.Module):
     def __init__(self):
-        super(Mixer, self).__init__()
+        super().__init__()
         self.model_A = SD_A(channels=1)
         self.model_B = SD_B(channels=1)
 
     def forward(self, x, key=False):
+        """Set key=True during joint training to also return the auxiliary output."""
         x = x.unsqueeze(dim=1)
-        clean_A = self.model_A(x)
+        main = self.model_A(x)[:, 0]
         if key:
-            clean_B = self.model_B(x)
-            return clean_A[:, 0, :, :], clean_B[:, 0, :, :]
-        else:
-            return clean_A[:, 0, :, :]
+            return main, self.model_B(x)[:, 0]
+        return main
 
 
 class Apply(nn.Module):
     def __init__(self):
-        super(Apply, self).__init__()
+        super().__init__()
         self.model_A = SD_A(channels=1)
 
     def forward(self, x):
-        x = x.unsqueeze(dim=1)
-        clean = self.model_A(x)
-        return clean[:, 0, :, :]
+        return self.model_A(x.unsqueeze(1))[:, 0]
 
     @torch.no_grad()
     def fused(self):

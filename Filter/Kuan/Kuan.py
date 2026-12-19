@@ -9,29 +9,6 @@ Cu = 0.25
 Cmax = 0.37
 eps = 1e-7
 
-Test_box = ['../../Data/Test/Virtual-SAR/Test-A.tiff',
-            '../../Data/Test/Virtual-SAR/Test-B.tiff',
-            '../../Data/Test/Sentinel-1A/Test-VH.tiff',
-            '../../Data/Test/CP-SAR/Test-RR.tiff',
-            '../../Data/Test/ERS-1/Test-VV.tiff']
-
-Save_box = ['./Kuan-Virtual-SAR-A.tiff',
-            './Kuan-Virtual-SAR-B.tiff',
-            './Kuan-Sentinel-1A.tiff',
-            './Kuan-CP-SAR.tiff',
-            './Kuan-ERS-1.tiff']
-
-
-def read(file, coordinate):
-    from osgeo import gdal
-    dataset = gdal.Open(file)
-    x_, y_ = coordinate
-    width = dataset.RasterXSize
-    height = dataset.RasterYSize
-    data = dataset.ReadAsArray(x_, y_, width, height)
-    del dataset
-    return data
-
 
 def Kuan(img):
     size = Window_size
@@ -52,17 +29,6 @@ def Kuan(img):
 
     img_output = img_mean + img_weights * (img - img_mean)
     return img_output
-
-
-def save_slc(new_data, x, y, name):
-    from osgeo import gdal
-    driver = gdal.GetDriverByName('GTiff')
-    datatype = gdal.GDT_Float64
-
-    ori = driver.Create(name, x, y, 1, datatype)
-    ori.GetRasterBand(1).WriteArray(new_data)
-    del ori
-    del new_data
 
 
 if __name__ == '__main__':

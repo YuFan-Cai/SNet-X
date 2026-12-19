@@ -7,29 +7,6 @@ Search = 10
 Similarity = 3
 eps = 1e-7
 
-Test_box = ['../../Data/Test/Virtual-SAR/Test-A.tiff',
-            '../../Data/Test/Virtual-SAR/Test-B.tiff',
-            '../../Data/Test/Sentinel-1A/Test-VH.tiff',
-            '../../Data/Test/CP-SAR/Test-RR.tiff',
-            '../../Data/Test/ERS-1/Test-VV.tiff']
-
-Save_box = ['./NLM-Virtual-SAR-A.tiff',
-            './NLM-Virtual-SAR-B.tiff',
-            './NLM-Sentinel-1A.tiff',
-            './NLM-CP-SAR.tiff',
-            './NLM-ERS-1.tiff']
-
-
-def read(file, coordinate):
-    from osgeo import gdal
-    dataset = gdal.Open(file)
-    x_, y_ = coordinate
-    width = dataset.RasterXSize
-    height = dataset.RasterYSize
-    data = dataset.ReadAsArray(x_, y_, width, height)
-    del dataset
-    return data
-
 
 def NLM(img):
     h, w = img.shape
@@ -56,17 +33,6 @@ def NLM(img):
                    Q += img[i+m, j+n] * weight
             temp[i, j] = Q / C
     return temp
-
-
-def save_slc(new_data, x, y, name):
-    from osgeo import gdal
-    driver = gdal.GetDriverByName('GTiff')
-    datatype = gdal.GDT_Float64
-
-    ori = driver.Create(name, x, y, 1, datatype)
-    ori.GetRasterBand(1).WriteArray(new_data)
-    del ori
-    del new_data
 
 
 if __name__ == '__main__':
