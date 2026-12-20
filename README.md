@@ -1,13 +1,7 @@
 # SNet-X
-Using Convolution-X (LMMSE-Conv & Diffusion-Conv) and joint-training allows the model to remove speckle noise of SAR image more efficiently.
+SNet-X is the despeckling network proposed in [PolSAR Despeckling Neural Network Based on Local Texture Filters](https://doi.org/10.1109/IGARSS52108.2023.10282109) (IEEE IGARSS 2023). It combines LMMSE-Conv and Diffusion-Conv with joint training and processes each SAR polarization channel separately.
 
-SNet-X is applicable to any polarization mode and can denoise each polarimetric channel of the SAR image one by one.
-
-The paper has been published in IEEE IGARSS-2023:
-https://ieeexplore.ieee.org/search/searchresult.jsp?newsearch=true&queryText=POLSAR%20DESPECKLING%20NEURAL%20NETWORK%20BASED%20ON%20LOCAL%20TEXTURE%20FILTERS
-For more details, please refer to the paper.
-
-[Read the paper on IEEE Xplore](https://doi.org/10.1109/IGARSS52108.2023.10282109) · [Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External filters](EXTERNAL_FILTERS.md)
+[Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External MATLAB packages](EXTERNAL_FILTERS.md)
 
 ## Quick start
 
@@ -24,6 +18,19 @@ Open `outputs/cp-sar.tif` to view the filtered image. The bundled examples autom
 | --- | --- | --- |
 | `virtual-a`, `sentinel-1a` | `model_A.pth` | A |
 | `virtual-b`, `cp-sar`, `ers-1` | `model_B.pth` | B |
+
+## Guide to the paper
+
+Run the commands from the repository root after installation. The figure commands generate filtered images for comparison with the published panels. They do not recreate the paper's page layout.
+
+| Paper | Input and SNet-X weights | Command or output |
+| --- | --- | --- |
+| Table 2 | Virtual-SAR A · model A | [Run the evaluation](#evaluate-the-released-weights) and read `virtual_A.json` for ΔENL, PSNR and SSIM. |
+| Table 3 | CP-SAR RR and ERS-1 VV · model B | The same evaluation writes M and TeacherNet scores to `real.json`. |
+| Fig. 3(a) | CP-SAR RR · model B | `python Filter/SNet-X/test.py --example cp-sar --output outputs/cp-sar.tif` |
+| Fig. 3(b) | ERS-1 VV · model B | `python Filter/SNet-X/test.py --example ers-1 --output outputs/ers-1.tif` |
+
+The quick start already generates the Fig. 3(a) output. The paper compares SNet-X with Lee, POAC, MuLoG-BM3D and deSpeckNet. Other methods in this repository are available for additional experiments.
 
 ## Filter your own image
 
@@ -70,11 +77,11 @@ python Filter/paper_baselines.py --methods Lee POAC deSpeckNet MuLoG-BM3D --mulo
 python reproduce.py --baselines outputs/baselines --output outputs/comparison --export-mat
 ```
 
-The `--baselines` folder must contain predictions from all four methods for A, B, CP and ERS. To evaluate the exported noisy and filtered pairs with the MATLAB M estimator, run the following from the repository root in MATLAB with the Image Processing and Statistics and Machine Learning toolboxes.
+The `--baselines` folder must contain predictions from all four methods for A, B, CP and ERS. For an optional MATLAB check, [install the M estimator separately](EXTERNAL_FILTERS.md#matlab-m-estimator). In a fresh MATLAB session, run the following from the repository root with your local estimator directory.
 
 ```matlab
 addpath('Judgement-Real/M-index')
-T = run_M('outputs/comparison/mats', 42, 10)
+T = run_M('outputs/comparison/mats', 42, 10, '/path/to/m-estimator')
 ```
 
 </details>
@@ -113,7 +120,7 @@ The optimized Conv-X layers combine the local filter coefficients into convoluti
 
 ## Test images and comparison methods
 
-This code base provides the following test images：
+The repository includes five test scenes.
 
 |      SAR      | Frequency / GHz |     Mode    | Resolution / m (Slant range) |  Platform  | Height / km |
 | ------------- | --------------- | ----------- | ---------------------------- | ---------- | ----------- |
@@ -129,7 +136,7 @@ The systematic parameters of SAR (resolution and shooting height / scale of the 
 
 The SNet-X-A model is trained using the Virtual-SAR dataset, and the results are applicable to the denoising of Sentinel-1A data.
 
-The SNet-X-B model is trained with the adjusted Virtul-SAR dataset (Adjustment.py), and the results are applicable to the denoising of CP-SAR, ERS-1 and GAOFEN-3 data.
+The SNet-X-B model is trained with the adjusted Virtual-SAR dataset ([Adjustment.py](Adjustment.py)), and the results are applicable to the denoising of CP-SAR, ERS-1 and GAOFEN-3 data.
 
 Evaluation is divided into Virtual Evaluation (Judgement-Virtual.py) and Real Evaluation (M-index & TeacherNet).
 
@@ -137,27 +144,13 @@ The Level-set method can be used to compare with the denoising evaluation of Tea
 
 The comparison scripts cover the following speckle filters. For optional MATLAB packages, see [official downloads, citations and setup](EXTERNAL_FILTERS.md).
 
-Local filter：
-
-Median (?), Lee (Lee et al. 1981), Frost (Frost et al. 1982), Kuan (Kuan et al. 1985), GAMMA-MAP (Lopes et al. 1990).
-
-Non-Local filter：
-
-NLM (Buades et al. 2005). The other non-local filters use external software from the original developers. Obtain [PPB](https://www.charles-deledalle.fr/pages/ppb.php), [SAR-BM3D](https://www.grip.unina.it/download/prog/SAR-BM3D/version_1.0/), [FANS](https://www.grip.unina.it/download/prog/FANS/), [MuLoG](https://www.charles-deledalle.fr/pages/mulog.php), [BM3D](https://webpages.tuni.fi/foi/GCF-BM3D/) and [RABASAR](https://www.charles-deledalle.fr/pages/rabasar.php) directly from their authors.
-
-Wavelet filter：
-
-POAC (Mastriani et al. 2016).
-
-Supervised learning:
-
-SAR-CNN (Chierchia et al. 2017), ID-CNN (Wang et al. 2017), SAR-DRN (Zhang et al. 2018), DoPAMINE (Joo et al. 2019), MONet (Vitale et al. 2021), SD-Net (Cai et al. 2021), deSpeckNet (Mullissa et al. 2022), SNet-X (Cai et al. 2023).
-
-Semi-supervised learning:
-
-Noise2Noise (Lehtinen et al. 2018), SAR2SAR (Dalsasso et al. 2021), Speckle2Void (Molini et al. 2022).
-
-Please refer to the relevant literature for the details of the algorithm.
+| Comparison methods | Algorithms |
+| --- | --- |
+| Local filters | Median filter, Lee (Lee et al. 1981), Frost (Frost et al. 1982), Kuan (Kuan et al. 1985), GAMMA-MAP (Lopes et al. 1990) |
+| Non-local filters | NLM (Buades et al. 2005), [PPB, SAR-BM3D, FANS, MuLoG, BM3D and RABASAR](EXTERNAL_FILTERS.md) |
+| Wavelet filter | POAC (Mastriani et al. 2016) |
+| Supervised learning | SAR-CNN (Chierchia et al. 2017), ID-CNN (Wang et al. 2017), SAR-DRN (Zhang et al. 2018), DoPAMINE (Joo et al. 2019), MONet (Vitale et al. 2021), SD-Net (Cai et al. 2021), deSpeckNet (Mullissa et al. 2022) |
+| Learning from noisy observations | Noise2Noise (Lehtinen et al. 2018), SAR2SAR (Dalsasso et al. 2021), Speckle2Void (Molini et al. 2022) |
 
 ## Citation
 

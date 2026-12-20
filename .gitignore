@@ -138,5 +138,21 @@ dmypy.json
 /Filter/RABASAR/denoisers/
 /Filter/RABASAR/func/
 /Filter/RABASAR/tools/
+/Judgement-Real/M-index/ENL_Mean_Estimator.m
+/Judgement-Real/M-index/ENL_Mean_Estimator.fig
+/Judgement-Real/M-index/Matlab_files/
+/Judgement-Real/M-index/data/
 *.mex*
 *.dll
+
+# Local experiments, training data and optional benchmark exports.
+/outputs/
+/runs/
+best.pth
+last.pth
+/virtual_sar_training_set.zip
+/virtual_sar_training_set/
+/NWPU-RESISC45.zip
+/Data/Train/*/*.jpg
+!/Data/Train/*/00156.jpg
+/Filter/SNet-X/LegacyNet.py

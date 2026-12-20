@@ -1,13 +1,40 @@
 """Small CPU-only tests for the MATLAB M-index port."""
 from itertools import permutations
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from replicate_real import block_stats, homogeneity, m_index
+from replicate_real import block_stats, homogeneity, main, m_index
 
 
 class TestMeasure(unittest.TestCase):
+    def test_report_omits_local_directories(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "private-workspace"
+            src = root / "Data/Test/CP-SAR/Test-RR.tiff"
+            src.parent.mkdir(parents=True)
+            src.write_bytes(b"fixture")
+            folder = root / "local-predictions"
+            folder.mkdir()
+            image = np.random.default_rng(5).rayleigh(size=(50, 50))
+            np.save(folder / "SNet-X_CP.npy", image)
+            report = root / "real.json"
+            argv = ["replicate_real.py", "--predictions", str(folder), "--output", str(report), "--teacher"]
+            with patch("sys.argv", argv), patch("replicate_real.HERE", root / "Judgement-Real"), \
+                    patch("replicate_real.SCENES", {"CP": ("CP-SAR", "RR")}), \
+                    patch("replicate_real.read", return_value=image):
+                main()
+            data = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(data["scenes"]["CP"]["source"], "Data/Test/CP-SAR/Test-RR.tiff")
+            self.assertEqual([r["file"] for r in data["results"]],
+                             ["Data/Test/CP-SAR/Test-RR.tiff", "SNet-X_CP.npy"])
+            self.assertNotIn("private-workspace", str(data))
+            self.assertNotIn("local-predictions", str(data))
+
     def test_block_edges_and_std(self):
         x = np.arange(1., 10*12+1).reshape(10, 12)
         mean, enl = block_stats(x, size=3)

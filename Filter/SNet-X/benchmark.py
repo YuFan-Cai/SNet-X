@@ -1,7 +1,7 @@
 """Compare optimized inference with the original SNet-X network.
 
-Export the original model from the repository root with
-git show --output=Filter/SNet-X/LegacyNet.py 951e463b8c59e4a5efa8b6a8bbcbf86dca8a427c
+From the root of a full Git clone, export the original Net.py by file ID:
+python -c "import pathlib, subprocess; pathlib.Path('Filter/SNet-X/LegacyNet.py').write_bytes(subprocess.check_output(['git', 'cat-file', 'blob', '951e463b8c59e4a5efa8b6a8bbcbf86dca8a427c']))"
 Install einops. Timings measure single-channel, batch-one, warm FP32 inference.
 """
 import argparse

@@ -38,6 +38,11 @@ def digest(path):
     return h.hexdigest()
 
 
+def report_args(args):
+    """Keep experiment settings, omitting machine-specific paths from shared reports."""
+    return {k: v for k, v in vars(args).items() if not isinstance(v, Path)}
+
+
 def jpeg(x, quality):
     stream = io.BytesIO()
     Image.fromarray(x).save(stream, "JPEG", quality=quality)
@@ -91,7 +96,7 @@ def setup(opts):
 
 def build(item):
     index, name = item
-    row = {"row": index, "source": name}
+    row = {"row": index, "source": Path(name).name}
     if ARGS.dataport:
         pair = tuple(ARCHIVE.read(d + "/" + name) for d in ("noisy_1c", "clean_1c"))
     elif ARGS.nwpu:
@@ -192,7 +197,7 @@ def main():
     manifest = dict(
         mode="dataport" if args.dataport else "reconstructed_proxy" if args.nwpu else "imported_pairs",
         fixture_verified=any(r.get("public_fixture_verified") for r in rows),
-        args={k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
+        args=report_args(args),
         shape=shape, dtype="uint8", channels=["noisy", "clean"], units="linear 0..255",
         split="training candidates only, no test TIFF included",
         source_zip_sha256=digest(args.nwpu or args.dataport) if args.nwpu or args.dataport else None,

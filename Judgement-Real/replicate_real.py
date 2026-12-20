@@ -3,6 +3,7 @@
 Inputs under --predictions are named METHOD_CP.npy and METHOD_ERS.npy.
 --inference accepts the SNet-X TIFFs produced for the released weights.
 Output JSON retains the raw components, file hashes and permutation trials.
+Test scenes use repository-relative paths. Predictions use filenames only.
 """
 import argparse
 import hashlib
@@ -154,12 +155,15 @@ def main():
     if args.trials < 1:
         parser.error("At least one shuffle is required.")
     result = {"seed": args.seed, "trials": args.trials, "numpy": np.__version__,
-              "device": args.device, "weights_sha256": {}, "scenes": {}, "results": []}
+              "device": args.device, "weights_sha256": {}, "scenes": {}}
+    # Keep the original paths for TeacherNet without including them in the JSON.
+    inputs = []
     for idx, (tag, (scene, pol)) in enumerate(SCENES.items()):
         source = HERE.parent / "Data/Test" / scene / f"Test-{pol}.tiff"
         noisy = read(source)
         ne = block_stats(noisy)[1]
-        result["scenes"][tag] = {"source": str(source), "shape": list(noisy.shape),
+        source_id = source.relative_to(HERE.parent).as_posix()
+        result["scenes"][tag] = {"source": source_id, "shape": list(noisy.shape),
             "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "blocks_yx_0based": np.argwhere((ne >= .95) & (ne <= 1.05)).tolist()}
         files = {} if args.skip_raw else {"Raw": source}
@@ -184,16 +188,17 @@ def main():
                 from scipy.io import savemat
                 args.export_mat.mkdir(parents=True, exist_ok=True)
                 savemat(args.export_mat / f"{name}_{tag}.mat", {"I": noisy, "F": predicted})
-            row = {"scene": tag, "method": name, "file": str(path),
+            row = {"scene": tag, "method": name, "file": source_id if path == source else path.name,
                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                    "M_paper": target[idx], "TN_paper": target[idx+2],
                    "zero_count": int((predicted == 0).sum()),
                    "negative_count": int((predicted < 0).sum()),
                    "metrics": m_index(noisy, predicted, args.seed, args.trials)}
             print(scene, name, "M", row["metrics"]["M"], flush=True)
-            result["results"].append(row)
-    if not result["results"]:
+            inputs.append((path, row))
+    if not inputs:
         parser.error("No files to evaluate.")
+    result["results"] = [row for _, row in inputs]
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
     def save():
@@ -209,8 +214,8 @@ def main():
         for variant in args.teacher:
             model, digest = load_teacher(variant, args.device)
             result["weights_sha256"][variant] = digest
-            for row in result["results"]:
-                scores = classify(model, read(Path(row["file"])))
+            for path, row in inputs:
+                scores = classify(model, read(path))
                 row["teacher_"+variant] = scores
                 print(row["scene"], row["method"], "TN", variant, scores["Clean"], flush=True)
                 save()

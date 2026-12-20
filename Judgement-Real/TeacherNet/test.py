@@ -42,7 +42,7 @@ def main():
     except (BadZipFile, KeyError) as exc:
         parser.error(f"Check TeacherNet/Weight/model_{args.variant}.zip.001 and .002 ({exc})")
     fractions = classify(model, image)
-    print(json.dumps({"input": str(args.input), "variant": args.variant,
+    print(json.dumps({"input": args.input.name, "variant": args.variant,
                       "weights_sha256": digest, "fractions": fractions,
                       "TN": fractions["Clean"]}, indent=2, allow_nan=False))
 

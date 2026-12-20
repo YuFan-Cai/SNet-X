@@ -34,7 +34,7 @@ def main():
     src = args.legacy.read_bytes().replace(b'\r\n', b'\n')
     blob = hashlib.sha1(b'blob %d\0' % len(src) + src).hexdigest()
     if blob != '951e463b8c59e4a5efa8b6a8bbcbf86dca8a427c':
-        raise ValueError('Export the unmodified 951e463b8c59e4a5efa8b6a8bbcbf86dca8a427c file.')
+        raise ValueError('Export the original Net.py as described in Filter/SNet-X/benchmark.py.')
     spec = importlib.util.spec_from_file_location('LegacyNet', args.legacy)
     legacy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(legacy)

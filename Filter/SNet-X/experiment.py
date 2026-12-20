@@ -13,7 +13,7 @@ import Net
 from train import ROOT, read_pair, objective, validate
 from inference import load_model, predict
 from virtual_metrics import score
-from build_pairs import digest
+from build_pairs import digest, report_args
 
 
 def plan(n, seed, epoch, device):
@@ -86,16 +86,16 @@ def run(args):
     valid_y = torch.tensor(y[None, :256, :256], dtype=torch.float64, device=dev)
     out.mkdir(parents=True, exist_ok=False)
     best, best_epoch = validate(model, valid_x, valid_y), 0
-    conf = dict(args=vars(args), training=meta["mode"], n=n, sha256=meta["sha256"][src.name],
+    conf = dict(args=report_args(args), training=meta["mode"], n=n, sha256=meta["sha256"][src.name],
                 device=torch.cuda.get_device_name(dev) if dev.type == "cuda" else "cpu",
                 torch=str(torch.__version__), numpy=np.__version__, initial_psnr=best,
                 optimizer="Adam, betas=(0.9,0.999), eps=1e-8", lr="0.001 * 0.5**((epoch-1)//10)",
                 selection="PSNR on the top-left 256x256 of the test image, >=, before clamp",
                 patch=32, test_overlap=True, torch_cuda=torch.version.cuda,
                 code={p.name: digest(p) for p in Path(__file__).parent.glob("*.py")})
-    (out / "config.json").write_text(json.dumps(conf, indent=2, default=str), encoding="utf-8")
+    (out / "config.json").write_text(json.dumps(conf, indent=2), encoding="utf-8")
     torch.save(model.state_dict(), out / "best.pth")
-    print(out, conf["device"], "start", best, "n", n, flush=True)
+    print(out.name, conf["device"], "start", best, "n", n, flush=True)
     graph = None
     steps = 0
     t0 = perf_counter()

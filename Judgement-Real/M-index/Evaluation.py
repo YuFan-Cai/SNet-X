@@ -206,7 +206,7 @@ def main():
     noisy, filtered = read(source_path), read(args.filtered)
     if noisy.shape != filtered.shape or min(noisy.shape) <= 25:
         parser.error("Expected matching dimensions larger than 25 pixels per side.")
-    result = {"noisy": str(source_path), "filtered": str(args.filtered),
+    result = {"noisy": source_path.name, "filtered": args.filtered.name,
               "zero_count": int((filtered == 0).sum()), "seed": args.seed, "trials": args.trials,
               "metrics": m_index(noisy, filtered, args.seed, args.trials)}
     if args.legacy:

@@ -1,4 +1,4 @@
-"""V100 benchmark. Requires LegacyNet.py from the original network, einops and OpenCV."""
+"""V100 benchmark. Export LegacyNet.py as in benchmark.py and install einops and OpenCV."""
 import argparse
 import json
 from pathlib import Path
