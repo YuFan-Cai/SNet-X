@@ -185,3 +185,7 @@ You may use these weights **only for non-commercial academic research**, includi
 ### Other materials
 
 Other model weights, datasets and [external software](EXTERNAL_FILTERS.md) retain their respective licenses. Please cite each method and dataset used in your experiments.
+
+---
+
+*Codex (GPT-6) assisted with optimizing, maintaining and verifying the original code in this repository.*

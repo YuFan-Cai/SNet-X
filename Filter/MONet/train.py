@@ -217,7 +217,7 @@ if __name__ == '__main__':
     reset = True
     MODEL = model.MONet().to("cuda" if torch.cuda.is_available() else "cpu")
     if not reset:
-        state_dict = torch.load(Model_saved + mode_name)
+        state_dict = torch.load(Model_saved + mode_name, map_location="cpu", weights_only=True)
         model_dict = MODEL.state_dict()
         state_dict = {k: v for k, v in state_dict.items() if k in model_dict.keys()}
         model_dict.update(state_dict)
