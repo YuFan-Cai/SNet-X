@@ -1,5 +1,7 @@
 close all; clear; clc;
 
+assert(~isempty(which('ppb_nakagami')), 'Install ppb_nakagami before running this example. See EXTERNAL_FILTERS.md.');
+
 L = 1; 
 Iteration = 0;
 complex = 0;

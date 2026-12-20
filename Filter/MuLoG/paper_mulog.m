@@ -1,9 +1,14 @@
-function paper_mulog(folder)
-% Evaluate unmodified MuLoG/BM3D functions with the public MuLog.m settings.
+function paper_mulog(folder, external_root)
+% Evaluate the separately installed MATLAB MuLoG and BM3D packages.
 % Run from paper_baselines.py, which creates an isolated MATLAB preferences
 % directory and an input/output list in a unique temporary job directory.
-root = fileparts(mfilename('fullpath'));
-addpath(genpath(root));
+assert(nargin == 2 && isfolder(external_root), ...
+    'Supply the external MuLoG directory. See EXTERNAL_FILTERS.md.');
+addpath(genpath(external_root));
+for name = {'bm3d_thr', 'bm3d_wiener'}
+    binary = fullfile(external_root, 'denoisers', 'bm3d', [name{1} '.' mexext]);
+    assert(isfile(binary), 'Missing compatible BM3D MEX file %s. See EXTERNAL_FILTERS.md.', binary);
+end
 assert(strcmpi(strrep(prefdir, '\', '/'), strrep(fullfile(folder,'prefs'), '\', '/')), ...
     'Expected a job-specific MATLAB_PREFDIR');
 if ~isempty(ver('parallel'))
@@ -16,7 +21,7 @@ for j=1:numel(jobs)
     job = jobs(j);
     img = double(imread(job.input));
     tic;
-    [out, ~, ~] = mulog(img, 1, @bm3d, 'parallel', false);
+    [out, ~, ~] = mulog(img, 1, @bm3d, 'T', 6, 'K', 10, 'parallel', false);
     seconds = toc;
     assert(isreal(out) && all(isfinite(out(:))) && isequal(size(img), size(out)));
     out = max(out, 0);

@@ -1,8 +1,8 @@
 """Reproduce the four other IGARSS baselines on the public full-size rasters.
 
 Run as a script. Requires numpy, scipy, tifffile (or rasterio), torch,
-pytorch-wavelets for POAC, and MATLAB with the bundled Windows BM3D MEX
-files for MuLoG-BM3D. Select a subset with --methods or --cases.
+pytorch-wavelets for POAC, and an external MATLAB MuLoG-BM3D installation
+for that method. See EXTERNAL_FILTERS.md. Select a subset with --methods or --cases.
 Lee uses a separate noise coefficient of variation (default 0.5227).
 """
 import argparse
@@ -109,7 +109,7 @@ def save_matlab(output, case, job):
         L=1, T=6, K=10, parallel=False, denoiser='bm3d', matlab=str(data['release'])))
 
 
-def run_matlab(output, cases, executable):
+def run_matlab(output, cases, executable, mulog_root):
     with tempfile.TemporaryDirectory(prefix='mulog-', dir=str(output)) as tmp:
         folder = Path(tmp).resolve()
         prefs = folder / 'prefs'
@@ -119,7 +119,8 @@ def run_matlab(output, cases, executable):
         root = (HERE / 'MuLoG').as_posix().replace("'", "''")
         job = folder.as_posix().replace("'", "''")
         command = [executable] + (['-wait'] if os.name == 'nt' else [])
-        command.extend(['-batch', f"addpath('{root}'); paper_mulog('{job}')"])
+        external = mulog_root.as_posix().replace("'", "''")
+        command.extend(['-batch', f"addpath('{root}'); paper_mulog('{job}', '{external}')"])
         subprocess.run(command, env=dict(os.environ, MATLAB_PREFDIR=str(prefs)), check=True)
         for case in cases:
             save_matlab(output, case, folder)
@@ -131,6 +132,8 @@ def main():
     parser.add_argument('--methods', nargs='+', choices=METHODS, default=METHODS)
     parser.add_argument('--cases', nargs='+', choices=CASES, default=list(CASES))
     parser.add_argument('--matlab', default='matlab')
+    parser.add_argument('--mulog-root', type=Path,
+                        help='External MATLAB MuLoG directory with BM3D. See EXTERNAL_FILTERS.md.')
     parser.add_argument('--tile-size', type=int, default=256, help='deSpeckNet only, 0 for whole image')
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--noise-cv', type=float, default=.5227,
@@ -138,6 +141,17 @@ def main():
     args = parser.parse_args()
     if args.tile_size < 0 or args.threads < 1:
         parser.error('Expected nonnegative tile size and positive thread count')
+    if MULOG in args.methods:
+        if args.mulog_root is None:
+            parser.error('MuLoG-BM3D requires --mulog-root. See EXTERNAL_FILTERS.md '
+                         'or select only Python filters with --methods Lee POAC deSpeckNet.')
+        args.mulog_root = args.mulog_root.expanduser().resolve()
+        required = ('mulog/mulog.m', 'denoisers/bm3d.m', 'denoisers/bm3d/BM3D.m',
+                    'tools/getoptions.m')
+        missing = [name for name in required if not (args.mulog_root / name).is_file()]
+        if missing:
+            parser.error('Missing under --mulog-root: ' + ', '.join(missing)
+                         + '. See EXTERNAL_FILTERS.md for the expected layout.')
     args.output.mkdir(parents=True, exist_ok=True)
     for method in args.methods:
         for case in args.cases:
@@ -147,7 +161,7 @@ def main():
                     parser.error(f'{dest} exists. Use a new output directory.')
     for method in args.methods:
         if method == MULOG:
-            run_matlab(args.output, args.cases, args.matlab)
+            run_matlab(args.output, args.cases, args.matlab, args.mulog_root)
             continue
         for case in args.cases:
             arr, config = run_python(method, case, read_image(CASES[case]),

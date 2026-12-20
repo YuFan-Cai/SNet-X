@@ -1,5 +1,7 @@
 close all; clear; clc;
 
+assert(~isempty(which('SARBM3D_v10')), 'Install SARBM3D_v10 before running this example. See EXTERNAL_FILTERS.md.');
+
 L = 1; 
 
 Test_box = {'../../Data/Test/Virtual-SAR/Test-A.tiff';

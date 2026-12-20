@@ -1,5 +1,8 @@
 close all; clear; clc;
 
+assert(~isempty(which('rabasar')), 'Install rabasar before running this example. See EXTERNAL_FILTERS.md.');
+assert(~isempty(which('bw_thresholds')), 'Install bw_thresholds before running this example. See EXTERNAL_FILTERS.md.');
+
 L = 1; 
 
 Test_box = {'../../Data/Test/Virtual-SAR/Test-A.tiff';

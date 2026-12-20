@@ -1,5 +1,7 @@
 close all; clear; clc;
 
+assert(~isempty(which('FANS')), 'Install FANS before running this example. See EXTERNAL_FILTERS.md.');
+
 L = 1;
 
 Test_box = {'../../Data/Test/Virtual-SAR/Test-A.tiff';

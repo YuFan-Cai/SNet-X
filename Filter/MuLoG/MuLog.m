@@ -1,5 +1,9 @@
 close all; clear; clc;
 
+assert(~isempty(which('mulog')), 'Install mulog before running this example. See EXTERNAL_FILTERS.md.');
+assert(~isempty(which('bm3d')), 'Install bm3d before running this example. See EXTERNAL_FILTERS.md.');
+assert(~isempty(which('BM3D')), 'Install BM3D before running this example. See EXTERNAL_FILTERS.md.');
+
 L = 1; 
 denoiser = @bm3d;
 

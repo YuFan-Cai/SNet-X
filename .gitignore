@@ -127,3 +127,16 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Optional MATLAB packages are installed separately. Keep legacy copies local.
+/Filter/FANS/FANS_v10_win64/
+/Filter/SAR-BM3D/SARBM3D_v10_win64/
+/Filter/PPB/ppbNakagami/
+/Filter/MuLoG/denoisers/
+/Filter/MuLoG/mulog/
+/Filter/MuLoG/tools/
+/Filter/RABASAR/denoisers/
+/Filter/RABASAR/func/
+/Filter/RABASAR/tools/
+*.mex*
+*.dll

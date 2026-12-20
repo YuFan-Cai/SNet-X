@@ -7,7 +7,7 @@ The paper has been published in IEEE IGARSS-2023:
 https://ieeexplore.ieee.org/search/searchresult.jsp?newsearch=true&queryText=POLSAR%20DESPECKLING%20NEURAL%20NETWORK%20BASED%20ON%20LOCAL%20TEXTURE%20FILTERS
 For more details, please refer to the paper.
 
-[Read the paper on IEEE Xplore](https://doi.org/10.1109/IGARSS52108.2023.10282109) · [Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98)
+[Read the paper on IEEE Xplore](https://doi.org/10.1109/IGARSS52108.2023.10282109) · [Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External filters](EXTERNAL_FILTERS.md)
 
 ## Quick start
 
@@ -62,11 +62,11 @@ python Filter/paper_baselines.py --methods Lee --cases A --output outputs/lee
 python Judgement-Virtual.py --variant A Lee=outputs/lee/Lee_A.npy
 ```
 
-For all four paper baselines, POAC requires additional Python packages. MuLoG-BM3D requires MATLAB and compatible MEX binaries. The bundled binaries target 64-bit Windows. Set `--matlab` to the executable path if MATLAB is outside your PATH.
+For the four comparison methods, POAC needs the extra Python packages below. For MuLoG-BM3D, follow the [MATLAB setup instructions](EXTERNAL_FILTERS.md#mulog-bm3d) and replace `/path/to/mulog` with your external installation directory. Set `--matlab` if MATLAB is outside your PATH. SNet-X inference, training and the evaluation above run without these optional filters.
 
 ```bash
 python -m pip install PyWavelets pytorch-wavelets "setuptools<81"
-python Filter/paper_baselines.py --methods Lee POAC deSpeckNet MuLoG-BM3D --output outputs/baselines
+python Filter/paper_baselines.py --methods Lee POAC deSpeckNet MuLoG-BM3D --mulog-root "/path/to/mulog" --output outputs/baselines
 python reproduce.py --baselines outputs/baselines --output outputs/comparison --export-mat
 ```
 
@@ -135,7 +135,7 @@ Evaluation is divided into Virtual Evaluation (Judgement-Virtual.py) and Real Ev
 
 The Level-set method can be used to compare with the denoising evaluation of TeacherNet.
 
-This library also provides the following speckle noise filtering methods：
+The comparison scripts cover the following speckle filters. For optional MATLAB packages, see [official downloads, citations and setup](EXTERNAL_FILTERS.md).
 
 Local filter：
 
@@ -143,7 +143,7 @@ Median (?), Lee (Lee et al. 1981), Frost (Frost et al. 1982), Kuan (Kuan et al. 
 
 Non-Local filter：
 
-NLM (Buades et al. 2005), PPB (Deledalle et al. 2009), SAR-BM3D (Parrilli et al. 2012), FANS (Cozzolino et al. 2014), MuLog-BM3D (Deledalle et al. 2017), RABASAR (Zhao et al. 2019).
+NLM (Buades et al. 2005). The other non-local filters use external software from the original developers. Obtain [PPB](https://www.charles-deledalle.fr/pages/ppb.php), [SAR-BM3D](https://www.grip.unina.it/download/prog/SAR-BM3D/version_1.0/), [FANS](https://www.grip.unina.it/download/prog/FANS/), [MuLoG](https://www.charles-deledalle.fr/pages/mulog.php), [BM3D](https://webpages.tuni.fi/foi/GCF-BM3D/) and [RABASAR](https://www.charles-deledalle.fr/pages/rabasar.php) directly from their authors.
 
 Wavelet filter：
 
@@ -176,4 +176,4 @@ If you use SNet-X in your research, please cite the [IGARSS 2023 paper](https://
 
 ## License
 
-See the [MIT License](LICENSE). Check the accompanying notices for third-party implementations and the terms of each dataset.
+The [MIT License](LICENSE) covers the authors' original code. [External filter packages](EXTERNAL_FILTERS.md) and datasets retain their respective licenses. Please cite each method and dataset used in your experiments.
