@@ -1,7 +1,7 @@
 # SNet-X
 SNet-X is the despeckling network proposed in [PolSAR Despeckling Neural Network Based on Local Texture Filters](https://doi.org/10.1109/IGARSS52108.2023.10282109) (IEEE IGARSS 2023). It combines LMMSE-Conv and Diffusion-Conv with joint training and processes each SAR polarization channel separately.
 
-[Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External MATLAB packages](EXTERNAL_FILTERS.md)
+[Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External MATLAB packages](EXTERNAL_FILTERS.md) · [Citation](#citation)
 
 The SNet-X pretrained weights are for **[non-commercial academic research only](#snet-x-pretrained-weights)**. The original source code remains under the [MIT License](LICENSE).
 
@@ -156,7 +156,7 @@ The comparison scripts cover the following speckle filters. For optional MATLAB 
 
 ## Citation
 
-If you use SNet-X in your research, please cite the [IGARSS 2023 paper](https://doi.org/10.1109/IGARSS52108.2023.10282109).
+If you use the SNet-X method, code or pretrained weights in your research, please cite our [IGARSS 2023 paper](https://doi.org/10.1109/IGARSS52108.2023.10282109).
 
 ```bibtex
 @inproceedings{cai2023snetx,
