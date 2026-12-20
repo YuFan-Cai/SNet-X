@@ -3,6 +3,8 @@ SNet-X is the despeckling network proposed in [PolSAR Despeckling Neural Network
 
 [Pretrained weights](Filter/SNet-X/Weight/) · [Test images](Data/Test/) · [Training data](https://doi.org/10.21227/asth-ra98) · [External MATLAB packages](EXTERNAL_FILTERS.md)
 
+The SNet-X pretrained weights are for **[non-commercial academic research only](#snet-x-pretrained-weights)**. The original source code remains under the [MIT License](LICENSE).
+
 ## Quick start
 
 Run the commands from the repository root in a Python 3.10+ virtual environment. For an NVIDIA GPU, install a CUDA build of PyTorch compatible with your hardware before installing the [core dependencies](requirements.txt). The scripts select CUDA when available and otherwise use the CPU. To force CPU inference, add `--device cpu`.
@@ -169,4 +171,17 @@ If you use SNet-X in your research, please cite the [IGARSS 2023 paper](https://
 
 ## License
 
-The [MIT License](LICENSE) covers the authors' original code. [External filter packages](EXTERNAL_FILTERS.md) and datasets retain their respective licenses. Please cite each method and dataset used in your experiments.
+The [MIT License](LICENSE) covers the authors' original source code.
+
+### SNet-X pretrained weights
+
+The following terms apply only to the two checkpoints in [Filter/SNet-X/Weight/](Filter/SNet-X/Weight/).
+
+- [`model_A.pth`](Filter/SNet-X/Weight/model_A.pth)
+- [`model_B.pth`](Filter/SNet-X/Weight/model_B.pth)
+
+You may use these weights **only for non-commercial academic research**, including reproducing the paper's experiments, evaluating the models and fine-tuning them for research. Obtain separate permission from the rights holders for any commercial use or for redistribution of the files outside GitHub. This notice preserves any rights previously granted.
+
+### Other materials
+
+Other model weights, datasets and [external software](EXTERNAL_FILTERS.md) retain their respective licenses. Please cite each method and dataset used in your experiments.
